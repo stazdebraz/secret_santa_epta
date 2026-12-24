@@ -1,19 +1,16 @@
-// Окно рулетки: колесо, дед в костюме, задание, голосование, очки и финальный обмен.
+// Окно хода: колесо подарков, колесо имён, выбор «играть или красть», вопрос и ответ.
 const Party = (() => {
   const $ = (id) => document.getElementById(id);
   const KINDS = {
-    meme: { label: "Мем", icon: "🤡", color: "#f7c437", ink: "#0b2e33", hint: "Изобрази этот мем на камеру!" },
-    contest: { label: "Конкурс", icon: "🎤", color: "#d9352b", ink: "#fff" },
-    poem: { label: "Стих", icon: "📜", color: "#f7f7f2", ink: "#0b2e33", title: "Стих на табуретке", hint: "Повтори за Сантой с выражением!" },
-    fine: { label: "Штраф", icon: "💩", color: "#74351f", ink: "#fff" },
-    all: { label: "Все!", icon: "🔥", color: "#2f8f86", ink: "#fff" },
-    jackpot: { label: "Джекпот", icon: "👑", color: "#e0a23b", ink: "#0b2e33" },
+    meme: { icon: "🤡", label: "Вопрос за подарок", seconds: 20 },
+    hard: { icon: "🥷", label: "Сложный вопрос за кражу подарка", seconds: 30 },
   };
-  const PHASES = ["wheel", "card", "verdict", "tie", "swap"];
-  const STEP = 360 / SECTORS.length;
+  const PHASES = ["gift", "name", "choice", "card", "verdict"];
+  const COLORS = [["#d9352b", "#fff"], ["#f7c437", "#0b2e33"], ["#2f8f86", "#fff"], ["#f7f7f2", "#0b2e33"], ["#e58a3c", "#0b2e33"]];
+  const LETTERS = ["А", "Б", "В", "Г"];
   const dialog = $("party"), wheel = $("wheel"), stage = $("party-card");
-  const santa = Wardrobe.clone($("santa"), $("party-santa"));
-  let send = () => {}, nameLine, angle = 0, timer = null, drawn = "";
+  const wear = Wardrobe.portrait($("santa"), $("party-santa"));
+  let send = () => {}, nameLine, timer = null, drawn = "";
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -21,68 +18,85 @@ const Party = (() => {
     if (text !== undefined) node.textContent = text;
     return node;
   }
+  const itemOf = (card) => JOKES[card.kind][card.i];
 
-  function drawWheel() {
-    const at = (deg, r) => [r * Math.sin(deg * Math.PI / 180), -r * Math.cos(deg * Math.PI / 180)].map((n) => n.toFixed(2)).join(" ");
-    wheel.innerHTML = SECTORS.map((kind, i) => {
-      const k = KINDS[kind];
-      return `<g transform="rotate(${i * STEP})">
-        <path d="M0 0 L${at(-STEP / 2, 200)} A200 200 0 0 1 ${at(STEP / 2, 200)}Z" fill="${k.color}" stroke="#0b2e33" stroke-width="3"/>
-        <text y="-150" font-size="34">${k.icon}</text>
-        <text y="-122" font-size="17" fill="${k.ink}">${k.label}</text></g>`;
-    }).join("") + '<circle r="46" fill="#0b2e33"/><text y="17" font-size="50">🎅</text>';
+  // ---- колесо: сектор на каждый подарок или на каждого гостя ----
+  let labels = [];
+  function drawWheel(s) {
+    const items = Rules.onWheel(s), n = items.length, step = 360 / n;
+    labels = items;
+    const at = (deg, r) => [r * Math.sin(deg * Math.PI / 180), -r * Math.cos(deg * Math.PI / 180)].map((v) => v.toFixed(2)).join(" ");
+    wheel.replaceChildren();
+    wheel.setAttribute("transform", "rotate(0)");
+    const svg = (tag, attrs, text) => {
+      const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+      if (text !== undefined) node.textContent = text;
+      return node;
+    };
+    items.forEach((id, i) => {
+      // Соседние секторы, включая первый и последний, всегда разного цвета.
+      const c = i === n - 1 && n % COLORS.length === 1 ? 2 : i % COLORS.length, [fill, ink] = COLORS[c];
+      const g = svg("g", { transform: `rotate(${i * step})` });
+      g.append(n === 1 ? svg("circle", { r: 200, fill })
+        : svg("path", { d: `M0 0 L${at(-step / 2, 200)} A200 200 0 ${step > 180 ? 1 : 0} 1 ${at(step / 2, 200)}Z`, fill, stroke: "#0b2e33", "stroke-width": 3 }));
+      if (s.phase === "gift") {
+        const size = Math.min(64, 620 / n);
+        g.append(svg("text", { y: -176 + size * 0.75, "font-size": size, fill: ink }, s.nums[id]));
+      } else {
+        // Имя идёт вдоль радиуса, от края к центру.
+        const name = s.names[id].length > 14 ? s.names[id].slice(0, 13) + "…" : s.names[id];
+        const size = Math.min(40, 1000 / n, 205 / name.length);
+        g.append(svg("text", { x: 174, y: size * 0.34, transform: "rotate(-90)", style: "text-anchor: end", "font-size": size, fill: ink }, name));
+      }
+      wheel.append(g);
+    });
+    wheel.append(svg("circle", { r: 40, fill: "#0b2e33" }), svg("text", { y: 16, "font-size": 44 }, s.phase === "gift" ? "🎁" : "🎅"));
   }
-  async function spinTo({ sector, jitter }) {
-    const from = angle, target = -sector * STEP + jitter * STEP * 0.8;
-    angle = from + 360 * 6 + ((((target - from) % 360) + 360) % 360);
-    const ms = Scene.calm ? 1 : 4800, began = performance.now();
+  async function spinTo({ slot, jitter }) {
+    const step = 360 / labels.length;
+    const turn = 360 * 6 - slot * step + (labels.length > 1 ? jitter * step * 0.8 : 0);
+    const ms = Scene.calm ? 1 : 4200, began = performance.now(), notch = Math.max(step, 15);
     let last = -1;
     await new Promise((done) => {
       (function frame() {
-        const p = Math.min(1, (performance.now() - began) / ms);
-        const now = from + (angle - from) * (1 - (1 - p) ** 4);
+        const p = Math.min(1, (performance.now() - began) / ms), now = turn * (1 - (1 - p) ** 4);
         wheel.setAttribute("transform", `rotate(${now})`);
-        const passed = Math.floor(now / STEP);
+        const passed = Math.floor(now / notch);
         if (passed !== last) { last = passed; Voice.tick(); }
         p < 1 ? requestAnimationFrame(frame) : done();
       })();
     });
-    angle %= 360;
-    if (!Scene.calm) await new Promise((done) => setTimeout(done, 700));
+    if (!Scene.calm) await new Promise((done) => setTimeout(done, 900));
   }
 
-  const itemOf = (card) => JOKES[card.kind][card.i];
-  function costume(s) {
-    if (s.phase === "card" || s.phase === "verdict") return Wardrobe.pick(s.card.kind, itemOf(s.card));
-    return s.phase === "tie" || s.phase === "swap" ? "king" : "santa";
-  }
-  // Слева либо колесо, либо дед в новом костюме.
-  function showSanta(s, animated) {
-    const wheelTurn = s.phase === "wheel";
-    dialog.dataset.left = wheelTurn ? "wheel" : "santa";
-    if (wheelTurn) return;
-    Wardrobe.dress(santa, costume(s));
+  // Слева либо колесо, либо дед в костюме.
+  function showLeft(s, animated) {
+    const spinning = s.phase === "gift" || s.phase === "name";
+    dialog.dataset.left = spinning ? "wheel" : "santa";
+    if (spinning) return drawWheel(s);
+    const asked = s.phase === "card" || s.phase === "verdict";
+    wear(asked ? Wardrobe.pick(s.card.kind, itemOf(s.card)) : "santa");
+    $("party-santa").dataset.mood = s.phase !== "verdict" ? "" : s.result.ok ? "happy" : "sad";
     if (animated && !Scene.calm) $("party-santa").animate(
       [{ transform: "translateY(60%) scale(.5) rotate(-8deg)", opacity: 0 }, { transform: "translateY(-4%) scale(1.05) rotate(2deg)", opacity: 1, offset: 0.65 }, { transform: "none" }],
       { duration: 550, easing: "ease-out" });
   }
 
   function speakPhase(s) {
-    if (s.phase === "wheel") Voice.say(nameLine(s.actor), { file: `call-${s.call + 1}`, text: JOKES.call[s.call] });
+    if (s.phase === "name" && s.did === "spin") Voice.say({ file: `gift-number-${s.nums[s.gift]}` });
+    if (s.phase === "choice") Voice.say(nameLine(s.actor), { file: `call-${s.call + 1}` });
     if (s.phase === "card") {
-      const { kind, i } = s.card, item = itemOf(s.card);
-      const text = kind === "meme" ? `${item.top}. ${item.bottom}` : kind === "poem" ? item : `${item.title}. ${item.text}`;
-      Voice.say({ file: `${kind}-${i + 1}`, text });
-      if (kind === "jackpot") Voice.fanfare();
+      Voice.say({ file: `${s.card.kind}-${s.card.i + 1}` });
     }
     if (s.phase === "verdict") {
-      const { winners, line } = s.result;
-      winners.length ? Voice.fanfare() : Voice.fart();
-      Voice.say({ file: `${line.kind}-${line.i + 1}`, text: JOKES[line.kind][line.i] });
+      const { ok, line } = s.result;
+      ok ? Voice.fanfare() : Voice.fart();
+      Voice.say({ file: `${line.kind}-${line.i + 1}` });
     }
   }
 
-  // ---- таймер: у всех стартует одновременно ----
+  // ---- таймер ----
   function stopTimer() { clearInterval(timer); timer = null; }
   function startTimer(seconds) {
     stopTimer();
@@ -99,30 +113,52 @@ const Party = (() => {
   }
 
   // ---- карточка ----
+  function picture(item, n) {
+    const img = el("img");
+    img.src = memeFile(item.pics[n]);
+    img.alt = "";
+    return img;
+  }
+  // Верный ответ: картинка с подписью или фраза.
+  function drawAnswer(item, n) {
+    if (!item.pics) return el("p", "said", item.options[n]);
+    const box = el("figure", "said-pic");
+    box.append(picture(item, n), el("figcaption", "", item.options[n]));
+    return box;
+  }
+  const present = (s, i) => `Подарок ${s.nums[i]}`;
+  const ownerOf = (s, i) => s.names[Rules.standing(s).chains.get(i).at(-1)];
   function drawCard(s) {
-    const nameOf = (i) => s.names[i];
-    if (s.phase === "wheel") return [el("h2", "party-name", nameOf(s.actor)), el("p", "party-call", JOKES.call[s.call])];
-    if (s.phase === "verdict") {
-      const { winners, line } = s.result;
-      return [el("h2", "party-name", winners.map(nameOf).join(", ") || "💩"), el("p", "party-call", JOKES[line.kind][line.i])];
+    if (s.phase === "gift" && Rules.hostTurn(s)) return [el("p", "party-kind", "👑 Последний подарок"), el("h2", "party-name", s.names[s.host]), el("p", "", "Ведущему — самое вкусное. Забирай, блядь!")];
+    if (s.phase === "gift") return [el("h2", "", "Крутим подарок"), el("p", "", `Ещё на столе: ${Rules.standing(s).unopened.length}`)];
+    if (s.phase === "name") {
+      const parts = [el("p", "party-kind", "🎁 Разыгрываем"), el("h2", "party-name", present(s, s.gift)), el("p", "", "Кому повезёт? Крутим имя.")];
+      const idle = Rules.standing(s).waiting.filter((i) => !labels.includes(i) && i !== s.host);
+      const own = idle.includes(s.gift) ? s.names[s.gift] : "", rest = idle.filter((i) => i !== s.gift).map((i) => s.names[i]);
+      if (own) parts.push(el("p", "party-note", `Свой подарок не достанется: ${own}`));
+      if (rest.length) parts.push(el("p", "party-note", `Пока ждут: ${rest.join(", ")}`));
+      if (s.host != null) parts.push(el("p", "party-note", `👑 Последний подарок заберёт ${s.names[s.host]}`));
+      return parts;
     }
-    if (s.phase === "tie") return [el("h2", "", "Ничья, блядь!"), el("p", "", `${Rules.leaders(s).map(nameOf).join(", ")}: камень, ножницы, пиздец! Кто победит, тот и король.`)];
-    if (s.phase === "swap") return [el("p", "party-kind", "👑 Король вечера"), el("h2", "party-name", nameOf(s.champ)),
-      el("p", "", "Можно один раз обменяться подарком с любым гостем. Кто выбил джекпот, тех трогать нельзя.")];
-    const { kind } = s.card, k = KINDS[kind], item = itemOf(s.card);
-    const parts = [el("p", "party-kind", `${k.icon} ${kind === "all" ? "Играют все" : nameOf(s.actor)}`)];
-    if (kind === "meme") {
-      const meme = el("figure", "meme");
-      let picture = el("div", "meme-emoji", item.emoji);
-      if (item.img) {
-        picture = el("img");
-        picture.src = item.img;
-        picture.alt = "";
+    if (s.phase === "choice") return [el("p", "party-kind", JOKES.call[s.call]), el("h2", "party-name", s.names[s.actor]),
+      el("p", "", Rules.stealable(s).length ? `Отвечай на вопрос за подарок ${s.nums[s.gift]} или попробуй украсть чужой. За кражу вопрос сложнее!` : "Ответишь на вопрос — подарок твой. Ошибёшься — ждёшь дальше.")];
+    const { kind, target } = s.card, item = itemOf(s.card), prize = target === null ? s.gift : target;
+    if (s.phase === "verdict") {
+      const { ok, accepted, line } = s.result;
+      const parts = [el("p", "party-kind", JOKES[line.kind][line.i]), el("h2", "party-name", s.names[s.actor]),
+        el("p", ok ? "answer" : "answer bad", !ok ? "Мимо! Ждёт дальше" : target === null ? `${present(s, prize)} твой!` : `${present(s, prize)} украден!`)];
+      const right = [item.right].flat(), given = s.card.answer;
+      if (accepted) parts.push(el("p", "", "👑 Ведущий засчитал ответ"), drawAnswer(item, given));
+      else {
+        if (!ok) parts.push(el("p", "", right.length > 1 ? "Подходило любое:" : "Надо было так:"));
+        parts.push(...(ok && right.includes(given) ? [given] : right).map((n) => drawAnswer(item, n)));
       }
-      meme.append(el("b", "", item.top), picture, el("b", "", item.bottom));
-      parts.push(meme);
-    } else parts.push(el("h2", "", item.title || k.title), el("p", kind === "poem" ? "poem" : "", kind === "poem" ? item : item.text));
-    if (k.hint) parts.push(el("p", "party-hint", k.hint));
+      return parts;
+    }
+    const parts = [el("p", "party-kind", `${KINDS[kind].icon} ${s.names[s.actor]}. ${KINDS[kind].label} ${s.nums[prize]}`)];
+    if (item.emoji) parts.push(el("div", "meme-emoji", item.emoji));
+    parts.push(el("h2", "question", item.q));
+    if (item.pics) parts.push(el("p", "party-hint", "Выбери картинку!"));
     return parts;
   }
 
@@ -133,65 +169,45 @@ const Party = (() => {
     return b;
   }
 
-  function refresh(s, { can, isHost, room, me, online, busy }) {
-    const on = PHASES.includes(s.phase) && !(busy && !dialog.open);
-    if (!on) { if (dialog.open && !busy) dialog.close(); return; }
-    if (!dialog.open) dialog.showModal();
+  function refresh(s, busy) {
+    if (!PHASES.includes(s.phase)) { if (dialog.open && !busy) dialog.close(); return; }
     // Пока крутится колесо, ничего нового не показываем.
-    if (busy) { $("spin").hidden = true; $("party-buttons").replaceChildren(); $("party-votes").textContent = ""; return; }
-    const key = [s.seq - Object.keys(s.votes).length, s.phase, s.card?.kind, s.card?.i, s.names.length].join();
+    if (busy) { $("spin").hidden = true; $("party-buttons").replaceChildren(); return; }
+    if (!dialog.open) { dialog.showModal(); dialog.focus(); }
+    const key = [s.seq - (s.card?.timer ? 1 : 0), s.phase].join();
     if (key !== drawn && !(timer && s.phase === "card")) { drawn = key; stage.replaceChildren(...drawCard(s)); }
-    const nameOf = (i) => s.names[i], buttons = [];
-    let status = "";
-    const plain = can === "proxy" ? "strong proxy" : "strong";
-    $("spin").hidden = !(s.phase === "wheel" && can);
-    $("spin").classList.toggle("proxy", can === "proxy");
-    $("clock").hidden = !(s.phase === "card" && s.card.timer);
-
-    if (s.phase === "card") {
-      const { kind, refused, timer: started } = s.card, item = itemOf(s.card);
-      const voters = online.filter((i) => Rules.canVote(s, i));
-      if (kind === "jackpot") {
-        status = "+3 очка, а подарок защищён от финального обмена";
-        if (can) buttons.push(button("Дальше", "go", undefined, plain));
-      } else {
-        if (item.seconds && !started && can) buttons.push(button(`⏱ Таймер ${item.seconds} сек`, "timer", undefined, "timer"));
-        const list = kind === "all" ? [...s.names.map((n, i) => [n, i]), ["Никто", -1]] : [["Зачёт! +1", true], ["Хуйня, не засчитано", false]];
-        if (room && Rules.canVote(s, me)) {
-          for (const [label, x] of list) if (kind !== "all" || x !== me) buttons.push(button(label, "vote", x, s.votes[me] === x ? "strong picked" : "strong"));
-        } else if (isHost && !voters.length) for (const [label, x] of list) buttons.push(button(label, "judge", x));
-        if (can && kind !== "all" && !(refused && kind === "fine")) buttons.push(button(refused ? "Отказаться: получить штраф" : "Другое задание", "refuse", undefined, "plain"));
-        if (voters.length) status = `${kind === "all" ? "Кто победил? " : ""}Голосов: ${voters.filter((i) => i in s.votes).length} из ${voters.length}`;
-        else if (kind === "all") status = "Кто победил?";
-      }
-      $("party-host").hidden = !(isHost && voters.length && kind !== "jackpot");
-      $("party-host").replaceChildren(el("summary", "", "Решить за всех"), ...(kind === "jackpot" ? [] : (kind === "all" ? [...s.names.map((n, i) => [n, i]), ["Никто", -1]] : [["Засчитать", true], ["Не засчитать", false]]).map(([label, x]) => button(label, "judge", x, "plain"))));
-    } else $("party-host").hidden = true;
-    if (s.phase === "verdict" && can) buttons.push(button("Дальше", "go", undefined, plain));
-    if (s.phase === "tie") {
-      if (isHost) buttons.push(...Rules.leaders(s).map((i) => button(nameOf(i), "crown", i)));
-      else status = "Победителя отметит ведущий";
+    const buttons = [], asking = s.phase === "card";
+    $("spin").hidden = !["gift", "name"].includes(s.phase);
+    $("spin").textContent = s.phase === "gift" && Rules.hostTurn(s) ? "Забрать подарок!" : s.phase === "gift" ? "Крутить подарок!" : "Крутить имя!";
+    $("clock").hidden = !(asking && s.card.timer);
+    if (s.phase === "choice") {
+      buttons.push(button(`🎁 Играть за подарок ${s.nums[s.gift]}`, "play", undefined, "strong play"));
+      buttons.push(...Rules.stealable(s).map((i) => button(`🥷 Украсть подарок ${s.nums[i]}: ${ownerOf(s, i)}`, "steal", i, "strong theft")));
     }
-    if (s.phase === "swap" && can) {
-      const gifts = new Map([...Rules.chains(s)].map(([present, chain]) => [chain.at(-1), present + 1]));
-      buttons.push(...Rules.swappable(s).map((i) => button(`${nameOf(i)}: подарок ${gifts.get(i)}`, "swap", i, plain)), button("Оставить свой", "swap", -1, "plain"));
+    if (asking) {
+      const { seconds } = KINDS[s.card.kind];
+      if (!s.card.timer) buttons.push(button(`⏱ Таймер ${seconds} сек`, "timer", undefined, "timer"));
+      const item = itemOf(s.card);
+      buttons.push(...item.options.map((o, n) => {
+        const b = button(`${LETTERS[n]}. ${o}`, "answer", n, item.pics ? "strong option pic" : "strong option");
+        if (item.pics) b.prepend(picture(item, n));
+        return b;
+      }));
     }
-    const who = Rules.current(s);
-    if (!status && who !== null && room) status = who === me ? "Твой ход!" : `Ход: ${nameOf(who)}${can === "proxy" ? ". Можешь нажать за гостя" : ""}`;
-    $("party-votes").textContent = status;
+    if (s.phase === "verdict") buttons.push(button(s.result.ok ? "Забрать подарок!" : "Крутить имя дальше", "go"));
+    if (s.phase === "verdict" && !s.result.ok) buttons.push(button("👑 Засчитать", "accept", undefined, "strong accept"));
     $("party-buttons").replaceChildren(...buttons);
-    $("party-reset").hidden = !isHost;
-    const best = Math.max(...s.scores);
-    $("scores").replaceChildren(...s.scores.map((points, i) => ({ points, i })).filter((x) => x.points).sort((a, b) => b.points - a.points)
-      .map(({ points, i }) => el("li", "", `${points === best ? "👑 " : ""}${nameOf(i)}: ${points}${s.shield.includes(i) ? " 🛡" : ""}`)));
+    $("party-buttons").classList.toggle("quiz", asking);
+    dialog.classList.toggle("pics", asking && Boolean(itemOf(s.card).pics));
   }
 
   function showMute() {
     $("mute").textContent = Voice.muted() ? "🔇 Звук выключен" : "🔊 Звук включён";
     $("mute").setAttribute("aria-pressed", !Voice.muted());
   }
-  drawWheel();
   showMute();
+  // Картинки грузим заранее, чтобы они не появлялись с задержкой.
+  [...JOKES.meme, ...JOKES.hard].forEach((item) => item.pics?.forEach((_, n) => picture(item, n)));
   $("spin").onclick = () => send("spin");
   $("mute").onclick = () => { Voice.toggle(); showMute(); };
   dialog.addEventListener("cancel", (e) => e.preventDefault());
@@ -204,20 +220,16 @@ const Party = (() => {
       stopTimer();
       drawn = "";
       $("clock").textContent = "";
-      if (PHASES.includes(s.phase)) showSanta(s, false); else if (dialog.open) dialog.close();
+      if (PHASES.includes(s.phase)) showLeft(s, false); else if (dialog.open) dialog.close();
     },
     async animate(s) {
       stopTimer();
       $("clock").textContent = "";
-      if (!PHASES.includes(s.phase)) { if (dialog.open) dialog.close(); return; }
-      if (!dialog.open) dialog.showModal();
       if (s.did === "spin") await spinTo(s.spin);
-      showSanta(s, s.phase !== "verdict");
+      if (!PHASES.includes(s.phase)) { if (dialog.open) dialog.close(); return; }
+      showLeft(s, s.phase !== "verdict");
       speakPhase(s);
     },
-    // Голос или таймер: экран не перерисовываем.
-    minor(s) {
-      if (s.did === "timer") { Voice.hush(); startTimer(itemOf(s.card).seconds); }
-    },
+    timer(s) { Voice.hush(); startTimer(KINDS[s.card.kind].seconds); },
   };
 })();

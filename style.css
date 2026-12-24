@@ -17,9 +17,6 @@ button { cursor: pointer; border: 0; }
 #scene { position: fixed; inset: 0; width: 100%; height: 100%; overflow: visible; }
 #scene text { font-family: 'Sofia', 'Arial Narrow', sans-serif; font-weight: 800; text-anchor: middle; fill: var(--ink); }
 .plaques text { font-size: 38px; }
-#eyes-shut { display: none; }
-.shaking #eyes-shut { display: block; }
-.shaking #eyes-open { display: none; }
 @media (max-aspect-ratio: 3/2) { #shelves, .wide { display: none; } }
 @media (min-aspect-ratio: 3/2) { .tall { display: none; } }
 #scene .hour { font-size: 46px; fill: #8fcac3; }
@@ -54,7 +51,7 @@ body:not([data-phase="title"]) #title { transform: translateY(-160%); }
 #controls { position: fixed; inset: auto 0 max(2.5vh, 1rem); display: flex; flex-direction: column; align-items: center; gap: .6rem; text-align: center; }
 #main { padding: .3em 1.1em .36em; background: var(--yellow); color: var(--ink); border-radius: 10px; font-size: clamp(1.5rem, min(5.6vh, 8vw), 3.6rem); font-weight: 900; line-height: 1.1; box-shadow: 0 7px 0 #b27c12; }
 #main:active { translate: 0 5px; box-shadow: 0 2px 0 #b27c12; }
-#minor, #moves-open { background: none; padding: .2rem .6rem; text-decoration: underline; text-underline-offset: .2em; }
+#minor, #moves-open, #resume { background: none; padding: .2rem .6rem; text-decoration: underline; text-underline-offset: .2em; }
 #containers { display: none; }
 [data-phase="title"] #containers { display: block; }
 #containers fieldset { display: flex; gap: .3rem; padding: 0; border: 0; }
@@ -73,18 +70,6 @@ body:not([data-phase="title"]) #title { transform: translateY(-160%); }
 @media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 3/2) { #containers { left: 2vw; } #containers span { width: min(3.8rem, 5.6vw); } }
 .links { display: flex; gap: 1.5rem; }
 
-#choice { position: fixed; left: 50%; top: 44%; translate: -50% -50%; width: min(58rem, 94vw); max-height: 54vh; display: flex; flex-direction: column; padding: 1rem 1.4rem 1.3rem; border-radius: 14px; background: var(--yellow); color: var(--ink); text-align: center; box-shadow: 0 14px 0 rgb(11 46 51 / .45); }
-#choice h2 { font-size: clamp(2.4rem, 9vh, 5.5rem); font-weight: 900; line-height: 1; overflow-wrap: anywhere; }
-#choice p { font-size: clamp(1.3rem, 3vh, 2rem); margin: .2rem 0 .8rem; }
-#choice-list { list-style: none; padding: 5px; overflow: auto; display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
-#choice-list button { display: grid; grid-template-columns: auto auto; column-gap: .7rem; align-items: center; text-align: left; padding: .35rem .9rem; border-radius: 6px; background: var(--white); }
-#choice-list button:hover { background: #fff; box-shadow: 0 0 0 3px var(--ink); }
-#choice-list :focus-visible { outline-color: var(--ink); outline-offset: 0; }
-#choice-list b { grid-row: span 2; font-size: 3rem; font-weight: 900; line-height: 1; color: #a3231d; }
-#choice-list span { font-size: 1.6rem; font-weight: 800; line-height: 1.1; max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#choice-list small { font-size: 1.2rem; line-height: 1.1; }
-#choice-list .locked { background: #d9a52a; }
-#choice-list .locked b { color: var(--ink); }
 
 #finale { display: none; font-size: clamp(1.9rem, 5.6vh, 3.6rem); font-weight: 900; line-height: 1.1; padding: 0 1rem; }
 [data-phase="done"] #finale { display: block; }

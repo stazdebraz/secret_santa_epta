@@ -19,7 +19,7 @@ function shuffled(list) {
 // ---- Presents ----
 // Person i brought present i.
 // Everything is derived from the log of moves: [{ person, present, from }],
-// where from is the previous owner, or null when the present came from the bottle.
+// where from is the previous owner, or null when the present came from Santa.
 
 const SWAP_LIMIT = 2;
 
@@ -35,22 +35,4 @@ function tally(count, log) {
   };
 }
 
-// The person whose present was just taken. They shake next, with no choice.
-function displacedBy(log) {
-  return log.at(-1)?.from ?? null;
-}
-
-const swapsLeft = (chain) => SWAP_LIMIT - (chain.length - 1);
-
-// Picks who goes next, and which present they get if they shake.
-// That present comes from a full assignment of everyone still waiting, so a
-// shake never hands out someone's own present or forces it on a later person.
-// The one exception: if the last present left is the last person's own, it is theirs.
-function makeTurn(count, log) {
-  const { waiting, unopened } = tally(count, log);
-  const displaced = displacedBy(log);
-  const i = displaced === null ? randomInt(waiting.length) : waiting.indexOf(displaced);
-  let presents = unopened;
-  if (waiting.length > 1) do presents = shuffled(unopened); while (presents.some((p, j) => p === waiting[j]));
-  return { person: waiting[i], present: presents[i] };
-}
+const swapsLeft = (chain) => Math.max(0, SWAP_LIMIT - (chain.length - 1));

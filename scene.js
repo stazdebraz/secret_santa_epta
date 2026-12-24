@@ -32,9 +32,9 @@ const Scene = (() => {
   function makeBottle(side, x) {
     const g = svg(`
       <g class="back"></g><g class="items"></g><g class="front"></g><g class="cork"></g>
-      <g class="hand"><rect x="-43" y="-268" width="86" height="50" rx="25" fill="#f2b591"/>
-        <path d="M-18 -262 V-240 M4 -262 V-240 M25 -260 V-240" stroke="#d98f6b" stroke-width="4" stroke-linecap="round"/></g>`, $("bottles"));
-    const arm = svg(`<path class="upper" stroke="#f7f7f2" stroke-width="62"/><path class="fore" stroke="#f2b591" stroke-width="46"/><path class="cuff" stroke="#dfe9e4" stroke-width="64"/><path class="band" stroke="#0b2e33" stroke-width="64" stroke-linecap="butt"/>`, $("arms"));
+      <g class="hand">${[-36, -12, 12, 36].map((x) => `<rect x="${x - 13}" y="${x % 36 ? -276 : -271}" width="26" height="${x % 36 ? 60 : 52}" rx="13" fill="#fbb184" stroke="#0d0a0b" stroke-width="6"/><path d="M${x - 5} ${x % 36 ? -224 : -227} h9" stroke="#dd8658" stroke-width="5" stroke-linecap="round"/>`).join("")}</g>`, $("bottles"));
+    const limb = (cls, color, w) => `<path class="${cls}" stroke="#0d0a0b" stroke-width="${w + 13}"/><path class="${cls}" stroke="${color}" stroke-width="${w}"/>`;
+    const arm = svg(limb("wrist", "#fbb184", 40) + limb("sleeve", "var(--sleeve)", 60) + limb("cuff", "var(--cuff)", 66), $("arms"));
     return {
       side, g, arm, items: [], itemLayer: g.querySelector(".items"), cork: g.querySelector(".cork"),
       home: { x, y: 656, r: 0 }, x, y: 656, r: 0, px: x, py: 656, vx: 0, vy: 0,
@@ -60,10 +60,15 @@ const Scene = (() => {
     }
   }
 
+  // Номера, написанные на коробках.
+  let printed = [];
+  const numberOf = (i) => printed[i];
+  const setNumbers = (nums) => { printed = nums; };
+
   const radiusFor = (n) => Math.max(11, Math.min(24, Math.sqrt(12500 / (n * Math.PI))));
 
   function ball(label, r, parent) {
-    return svg(`<circle r="${r}" fill="#f7f7f2"/><circle r="${r * 0.76}" fill="#f7c437"/><text y="${r * 0.4}" font-size="${r * 1.15}">${label}</text>`, parent);
+    return svg(`<circle r="${r}" fill="#f7f7f2"/><circle r="${r * 0.76}" fill="#f7c437"/><text y="${r * 0.4}" font-size="${r * (label > 99 ? 0.8 : 1.15)}">${label}</text>`, parent);
   }
   function slip(r, parent) {
     return svg(`<rect x="${-r}" y="${-r * 0.5}" width="${2 * r}" height="${r}" rx="${r * 0.3}" fill="#f7f7f2"/><ellipse cx="${r * 0.86}" rx="${r * 0.24}" ry="${r * 0.5}" fill="#c9d8d3"/><rect x="${-r * 0.2}" y="${-r * 0.5}" width="${r * 0.34}" height="${r}" fill="#d9352b"/>`, parent);
@@ -77,7 +82,7 @@ const Scene = (() => {
       bottle.items = ids.map((id, i) => {
         const x = falling ? (Math.random() - 0.5) * 8 : (Math.random() - 0.5) * 2 * (BODY - r);
         const y = falling ? -820 - i * 75 : -r - 10 - Math.random() * 140;
-        const el = bottle === numbers ? ball(id + 1, r, bottle.itemLayer) : slip(r, bottle.itemLayer);
+        const el = bottle === numbers ? ball(numberOf(id), r, bottle.itemLayer) : slip(r, bottle.itemLayer);
         return { id, r, x, y, ox: x, oy: y, a: Math.random() * 40 - 20, inside: !falling, el };
       });
     }
@@ -134,16 +139,15 @@ const Scene = (() => {
     for (const part of b.g.querySelectorAll(".back, .front")) part.setAttribute("transform", `translate(0 ${-243 * k}) scale(${1 + k} ${1 - k})`);
     const rad = (b.r * Math.PI) / 180;
     const hx = b.x + 243 * Math.sin(rad), hy = b.y - 243 * Math.cos(rad);
-    const sx = 500 + b.side * 142, sy = 470;
+    const sx = 500 + b.side * 158, sy = 484;
     const dx = hx - sx, dy = hy - sy, d = Math.min(Math.hypot(dx, dy), BONE * 2 - 2);
     const bend = Math.sqrt(BONE * BONE - (d * d) / 4), len = Math.hypot(dx, dy);
     const ex = sx + dx / 2 - b.side * (dy / len) * bend * 0.9, ey = sy + dy / 2 + b.side * (dx / len) * bend * 0.9;
     const at = (x1, y1, x2, y2, t) => `${x1 + (x2 - x1) * t} ${y1 + (y2 - y1) * t}`;
-    const set = (cls, d2) => b.arm.querySelector(cls).setAttribute("d", d2);
-    set(".upper", `M${sx} ${sy} L${ex} ${ey}`);
-    set(".fore", `M${ex} ${ey} L${hx} ${hy}`);
-    set(".cuff", `M${ex} ${ey} L${at(ex, ey, hx, hy, 0.16)}`);
-    set(".band", `M${at(sx, sy, ex, ey, 0.5)} L${at(sx, sy, ex, ey, 0.62)}`);
+    const set = (cls, d2) => b.arm.querySelectorAll(cls).forEach((path) => path.setAttribute("d", d2));
+    set(".wrist", `M${ex} ${ey} L${hx} ${hy}`);
+    set(".sleeve", `M${sx} ${sy} L${ex} ${ey} L${at(ex, ey, hx, hy, 0.5)}`);
+    set(".cuff", `M${at(ex, ey, hx, hy, 0.5)} L${at(ex, ey, hx, hy, 0.6)}`);
   }
 
   // ---- shelves of presents, seen on wide screens ----
@@ -162,7 +166,7 @@ const Scene = (() => {
       const [cx, y] = spots[row];
       const x = cx + (i - first - (inRow - 1) / 2) * slot;
       const w = slot * 0.78, h = w * [1, 0.8, 1.15][i % 3], [paper, ribbon] = wraps[i % wraps.length];
-      const g = svg(`<g transform="translate(${x} ${y})"><rect x="${-w / 2}" y="${-h}" width="${w}" height="${h}" fill="${paper}"/><rect x="${-w * 0.07}" y="${-h}" width="${w * 0.14}" height="${h}" fill="${ribbon}"/><path d="M0 ${-h} C${-w * 0.5} ${-h - w * 0.4} ${-w * 0.4} ${-h + w * 0.1} 0 ${-h} C${w * 0.5} ${-h - w * 0.4} ${w * 0.4} ${-h + w * 0.1} 0 ${-h}Z" fill="${ribbon}"/><circle cy="${-h / 2}" r="${w * 0.29}" fill="#f7f7f2"/><text y="${-h / 2 + w * 0.13}" font-size="${w * 0.4}">${i + 1}</text></g>`, layer);
+      const g = svg(`<g transform="translate(${x} ${y})"><rect x="${-w / 2}" y="${-h}" width="${w}" height="${h}" fill="${paper}"/><rect x="${-w * 0.07}" y="${-h}" width="${w * 0.14}" height="${h}" fill="${ribbon}"/><path d="M0 ${-h} C${-w * 0.5} ${-h - w * 0.4} ${-w * 0.4} ${-h + w * 0.1} 0 ${-h} C${w * 0.5} ${-h - w * 0.4} ${w * 0.4} ${-h + w * 0.1} 0 ${-h}Z" fill="${ribbon}"/><circle cy="${-h / 2}" r="${w * 0.29}" fill="#f7f7f2"/><text y="${-h / 2 + w * 0.13}" font-size="${w * (numberOf(i) > 99 ? 0.3 : 0.4)}">${numberOf(i)}</text></g>`, layer);
       if (opened.includes(i)) g.style.display = "none";
       gifts.push(g);
     }
@@ -184,6 +188,8 @@ const Scene = (() => {
   }
 
   // ---- moves ----
+  // Рот открыт: дед трясёт банки, выдаёт подарок, празднует.
+  const gape = (on) => $("host-santa").classList.toggle("gaping", on);
   function moveTo(target, ms) {
     const from = both.map((b) => ({ x: b.x, y: b.y, r: b.r }));
     return tween(ms, (t) => both.forEach((b, i) => {
@@ -208,7 +214,7 @@ const Scene = (() => {
   // which: the bottles to shake. The other one stays on the bar.
   async function shake(which = both) {
     setCorks(true);
-    $("mouth").setAttribute("ry", 8);
+    gape(true);
     document.body.classList.add("shaking");
     await moveTo((b) => (which.includes(b) ? held(b) : b.home), 450);
     if (!calm) await tween(2900, (t) => {
@@ -220,11 +226,10 @@ const Scene = (() => {
         b.r = 13 * power * Math.sin(p + 0.7);
       }
       const bob = 9 * power * Math.sin(w * 2);
-      $("head").setAttribute("transform", `translate(0 ${bob}) rotate(${5 * power * Math.sin(w)} 500 430)`);
-      $("pompom").setAttribute("cy", 200 + 16 * power * Math.sin(w * 2 - 1));
+      $("host-head").setAttribute("transform", `translate(0 ${bob}) rotate(${5 * power * Math.sin(w)} 500 430)`);
     }, ease.linear);
-    $("head").removeAttribute("transform");
-    $("pompom").setAttribute("cy", 200);
+    $("host-head").removeAttribute("transform");
+    gape(false);
     document.body.classList.remove("shaking");
   }
 
@@ -236,7 +241,7 @@ const Scene = (() => {
     const open = both.filter((b) => drawn.some(([d]) => d === b));
     const spread = open.length > 1 ? 62 : 0;
     await moveTo((b) => (open.includes(b) ? { ...held(b), r: -b.side * 14 } : b.home), 260);
-    $("mouth").setAttribute("ry", 17);
+    gape(true);
     tween(650, (t) => open.forEach((b) => {
       b.cork.setAttribute("transform", `translate(${b.side * 190 * t} ${-420 * t + 330 * t * t}) rotate(${b.side * 300 * t} 0 ${MOUTH})`);
       b.cork.style.opacity = 1 - t * t;
@@ -261,11 +266,11 @@ const Scene = (() => {
   }
 
   async function rest() {
-    $("mouth").setAttribute("ry", 8);
+    gape(false);
     await moveTo((b) => b.home, 450);
   }
   const cheer = () => {
-    $("mouth").setAttribute("ry", 17);
+    gape(true);
     return moveTo((b) => ({ x: 500 + b.side * 265, y: 500, r: b.side * 12 }), 600);
   };
 
@@ -286,5 +291,5 @@ const Scene = (() => {
   setContainer("jar");
   requestAnimationFrame(frame);
 
-  return { calm, numbers, names, setContainer, setClock, fill, load, shake, pop, rest, cheer, stockShelves, takeGift, setCorks };
+  return { calm, setNumbers, setContainer, setClock, fill, load, shake, pop, rest, cheer, stockShelves, takeGift, setCorks };
 })();

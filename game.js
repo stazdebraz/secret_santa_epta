@@ -1,8 +1,7 @@
-// Партия на экране. Ведущий меняет состояние по rules.js и рассылает его;
-// у каждого оно проигрывается с анимацией. Кто отстал, сразу видит последнее.
+// Партия на экране: состояние меняет rules.js, здесь оно показывается с анимацией и сохраняется.
 (() => {
   const $ = (id) => document.getElementById(id);
-  const KEY = "ssl-2", ROOM = "ssl-room", PREFS = "ssl-prefs", ME = "ssl-me";
+  const KEY = "ssl-2", PREFS = "ssl-prefs";
   const main = $("main"), minor = $("minor");
   const t = (key, ...args) => {
     const text = STRINGS.ru[key];
@@ -13,129 +12,48 @@
     set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* играем без сохранения */ } },
   };
 
-  const guestRoom = new URLSearchParams(location.hash.slice(1)).get("room");
-  const isHost = !guestRoom;
-  let state = null;           // правда: у ведущего своя, у гостя — последняя присланная
+  let state = null;           // правда
   let view = null;            // то, что сейчас на экране
-  let me = null;              // моё имя
-  let online = [];            // имена тех, кто на связи
-  let net = null, room = null, linked = false, busy = false;
-
-  // ---- кто я и что мне можно ----
-  const myIndex = () => { const i = state ? state.names.indexOf(me) : -1; return i < 0 ? null : i; };
+  let previous = null;       // партия, сохранённая до открытия страницы
+  let busy = false;
   const nameOf = (i) => view.names[i];
-  const indexes = () => online.map((n) => state.names.indexOf(n)).filter((i) => i >= 0);
-  // "mine" — мой ход, "proxy" — ведущий может нажать за другого, null — только смотрю.
-  function access() {
-    const who = Rules.current(view);
-    if (who !== null && who === myIndex()) return "mine";
-    if (!isHost) return null;
-    return room && who !== null ? "proxy" : "mine";
-  }
-  function send(action, x) {
-    if (!isHost) return net.send({ t: "act", a: action, x });
-    if (Rules.act(state, { person: myIndex(), host: true }, action, x, indexes())) commit();
-  }
+  const numberOf = (i) => view.nums[i];
 
-  // ---- ведущий ----
+  function send(action, x) {
+    if (!busy && Rules.act(state, action, x)) commit();
+  }
   function commit() {
     store.set(KEY, state);
-    broadcast();
     enqueue(structuredClone(state));
   }
-  function broadcast() {
-    if (!room || !net) return;
-    const s = Rules.forGuests(state);
-    for (const g of net.guests) if (g.token) net.send(g, { t: "state", s, online, you: g.name });
-  }
-  function presence() {
-    online = [me, ...[...(net?.guests || [])].map((g) => g.name)].filter(Boolean);
-    // Кто-то отвалился посреди голосования: не ждём его.
-    if (state.phase === "card" && Object.keys(state.votes).length && Rules.settle(state, indexes())) { state.seq++; return commit(); }
-    broadcast();
-    refresh();
-  }
-  function setNames(names) {
+  // list: [{ name, num, host }], num — номер подарка, который принёс этот гость, host — ведущий.
+  function setPlayers(list) {
     const seq = state?.seq ?? 0;
-    state = Rules.fresh(names);
+    const host = list.findIndex((p) => p.host);
+    state = Rules.fresh(list.map((p) => p.name), list.map((p) => p.num), host < 0 ? null : host);
     state.seq = seq + 1;
-    if (!names.includes(me)) me = null;
-    for (const g of net?.guests || []) if (!names.includes(g.name)) g.name = null;
-    online = online.filter((n) => names.includes(n));
     commit();
   }
+  const players = () => state.names.map((name, i) => ({ name, num: state.nums[i], host: i === state.host }));
   const clean = (name) => (typeof name === "string" ? name.replace(/\s+/g, " ").trim().slice(0, 40) : "");
-  // Занять имя из списка или вписать новое. Возвращает ошибку или "".
-  function claim(name, taken) {
-    name = clean(name);
-    if (!name) return "Впиши имя";
-    const known = state.names.find((n) => n.toLocaleLowerCase() === name.toLocaleLowerCase());
-    if (known) return taken.includes(known) ? "Это имя уже занято" : { name: known };
-    if (state.phase !== "title") return "Игра уже идёт. Выбери своё имя из списка";
-    if (state.names.length >= Rules.MAX) return "Мест больше нет";
-    return { name, added: true };
+  const freeNumber = (list) => { let n = 1; while (list.some((p) => p.num === n)) n++; return n; };
+  // «Бек 7», «Бек - 7», «Бек №7» → имя и номер. Без номера num = null.
+  function parse(text) {
+    const [, name, num] = clean(text).match(/^(.*?\S)(?:\s*[-–—:№#.]\s*|\s+)№?(\d{1,3})$/) || [];
+    return name ? { name: clean(name), num: +num } : { name: clean(text), num: null };
   }
-  function onGuest(guest, data) {
-    if (data.t === "open") return;
-    if (data.t === "hello") {
-      guest.token = String(data.token).slice(0, 40);
-      // Та же вкладка вернулась после обрыва: старое соединение больше не нужно.
-      for (const g of [...net.guests]) if (g !== guest && g.token === guest.token) { g.name = null; net.drop(g); }
-      if (data.name) onGuest(guest, { t: "claim", name: data.name, quiet: true });
-      return presence();
-    }
-    if (!guest.token) return;
-    if (data.t === "claim") {
-      const others = [me, ...[...net.guests].filter((g) => g !== guest).map((g) => g.name)];
-      const got = claim(data.name, others);
-      if (typeof got === "string") return data.quiet || net.send(guest, { t: "no", why: got });
-      guest.name = got.name;
-      if (got.added) { const names = [...state.names, got.name]; presenceNames(); setNames(names); }
-      return presence();
-    }
-    if (data.t === "act") {
-      const person = state.names.indexOf(guest.name);
-      if (Rules.act(state, { person: person < 0 ? null : person, host: false }, data.a, data.x, indexes())) commit();
-    }
+  // Что не так со списком. Пустая строка — всё хорошо.
+  function problemWith(list) {
+    if (list.length > Rules.MAX) return t("tooMany", Rules.MAX);
+    if (list.some((p) => !p.name)) return t("blank");
+    const badNumber = list.find((p) => !Number.isInteger(p.num) || p.num < 1 || p.num > Rules.MAX_NUMBER);
+    if (badNumber) return t("badNumber", badNumber.name, Rules.MAX_NUMBER);
+    const seen = list.map((p) => p.name.toLocaleLowerCase());
+    const again = list.find((p, i) => seen.indexOf(seen[i]) !== i);
+    if (again) return t("twice", again.name);
+    const clash = list.find((p, i) => list.findIndex((q) => q.num === p.num) !== i);
+    return clash ? t("sameNumber", clash.num, list.find((q) => q.num === clash.num).name) : "";
   }
-  function presenceNames() { online = [me, ...[...net.guests].map((g) => g.name)].filter(Boolean); }
-  function openRoom(id) {
-    room = id;
-    store.set(ROOM, id);
-    net = Net.host(id, {
-      open() { linked = true; refresh(); },
-      fail(why) { linked = false; note(why === "busy" ? "Комната уже открыта в другой вкладке" : "Нет связи с сервером комнат. Проверь интернет и обнови страницу"); },
-      message: onGuest,
-      change: presence,
-    });
-    refresh();
-  }
-
-  // ---- гость ----
-  function joinRoom() {
-    let token;
-    try { token = sessionStorage.getItem("ssl-token") || Net.newRoom(); sessionStorage.setItem("ssl-token", token); } catch { token = Net.newRoom(); }
-    room = guestRoom;
-    note("Подключаюсь к комнате…");
-    net = Net.join(room, {
-      open() { net.send({ t: "hello", token, name: me || store.get(ME) }); },
-      message(data) {
-        if (data.t === "no") { $("who-error").textContent = data.why; return; }
-        if (data.t !== "state") return;
-        linked = true;
-        note("");
-        const changed = !state || data.s.seq !== state.seq;
-        state = data.s;
-        online = data.online;
-        me = data.you;
-        if (me) store.set(ME, me);
-        if (changed) enqueue(state); else refresh();
-      },
-      lost() { linked = false; note("Связь пропала. Подключаюсь заново…"); },
-    });
-  }
-
-  function note(text) { $("net-note").textContent = text; $("net-note").hidden = !text; }
 
   // ---- очередь показа ----
   const queue = [];
@@ -165,6 +83,7 @@
 
   // Экран для текущего состояния, без анимации.
   function still() {
+    Scene.setNumbers(view.nums);
     const { waiting, unopened, chains } = Rules.standing(view);
     const opened = [...chains.keys()], total = view.names.length;
     $("tickets").replaceChildren();
@@ -177,68 +96,64 @@
       Scene.load([], [], 2, false);
       Scene.setCorks(false);
     } else {
-      const out = view.phase === "choice" ? view.turn.person : Rules.displaced(view);
-      Scene.load(unopened, waiting.filter((p) => p !== out), total, false);
+      Scene.load(unopened, waiting, total, false);
       Scene.setCorks(true);
     }
-    Wardrobe.dress($("santa"), "santa");
+    Wardrobe.host("santa");
     if (view.phase === "reveal") { showTicket(false); costumeForReveal(); }
-    if (view.phase === "done") { Wardrobe.dress($("santa"), "finale"); Scene.cheer(); }
+    if (view.phase === "done") { Wardrobe.host("finale"); Scene.cheer(); }
     Party.still(view);
   }
   function costumeForReveal() {
     const stolen = view.verse.kind === "steal";
-    Wardrobe.dress($("santa"), Wardrobe.pick(stolen ? "steal" : ""));
+    Wardrobe.host(Wardrobe.pick(stolen ? "steal" : ""));
     $("tickets").classList.toggle("low", stolen); // чтобы билет не закрывал деда-вора
   }
 
   async function animate(prev) {
+    if (view.did === "timer") return Party.timer(view);
     const { waiting, unopened, chains } = Rules.standing(view), total = view.names.length;
-    const move = view.log.at(-1);
-    if (["vote", "timer"].includes(view.did)) return Party.minor(view);
     setBusy(true);
     refresh();
     Voice.hush();
     $("santa-says").hidden = true;
-    if (prev.phase === "reveal") await clipToRail();
+    if (prev.phase === "reveal") {
+      await clipToRail();
+      Wardrobe.host("santa");
+      Scene.load(unopened, waiting, total, false);
+      Scene.setCorks(true);
+      await Scene.rest();
+    }
     document.body.dataset.phase = view.phase === "reveal" ? "ready" : view.phase;
     if (view.did === "start") { drawRail(); Scene.stockShelves(total, []); await Scene.fill(unopened, waiting, total); }
-    if (view.did === "open") { await Scene.shake(); await Scene.pop({ person: move.person, present: move.present }); }
-    if (view.did === "name") {
-      await Scene.shake([Scene.names]);
-      await Scene.pop({ person: view.turn.person });
-      Voice.say(nameLine(view.turn.person));
-    }
-    if (view.did === "gift") { await Scene.shake([Scene.numbers]); await Scene.pop({ present: move.present }); }
+    await Party.animate(view);
     if (view.phase === "reveal") {
-      if (move.from === null) Scene.takeGift(move.present);
+      const { person, present, from } = view.log.at(-1);
+      await Scene.pop(from === null ? { person, present } : { person });
+      if (from === null) Scene.takeGift(present);
       Scene.setClock(chains.size / total);
       costumeForReveal();
       await showTicket(true);
       document.body.dataset.phase = "reveal";
-      const verse = JOKES[view.verse.kind][view.verse.i];
-      Voice.say(nameLine(move.person, `${nameOf(move.person)}, подарок ${move.present + 1}!`),
-        { file: `${view.verse.kind}-${view.verse.i + 1}`, text: verse });
-      return;
+      Voice.say(nameLine(person),
+        { file: `${view.verse.kind}-${view.verse.i + 1}` });
     }
-    if (prev.phase === "reveal") Wardrobe.dress($("santa"), "santa");
-    await Party.animate(view);
     if (view.phase === "done") {
       drawRail();
-      Wardrobe.dress($("santa"), "finale");
-      Voice.say({ file: "finale-1", text: JOKES.finale[0] });
+      Wardrobe.host("finale");
+      Voice.say({ file: "finale-1" });
       await Scene.cheer();
     }
   }
-  const nameLine = (i, text = `${nameOf(i)}!`) => ({ file: Voice.slug(nameOf(i)), text });
+  const nameLine = (i) => ({ file: Voice.slug(nameOf(i)) });
 
   // ---- результаты сверху ----
   function drawRail(skip = 0) {
     const shown = { ...view, log: view.log.slice(0, view.log.length - skip) };
-    $("rail").replaceChildren(...[...Rules.chains(shown)].map(([present, chain]) => {
+    $("rail").replaceChildren(...[...Rules.standing(shown).chains].map(([present, chain]) => {
       const li = document.createElement("li"), number = document.createElement("b");
       li.dataset.present = present;
-      number.textContent = present + 1;
+      number.textContent = numberOf(present);
       li.append(number, ...chain.map((person, i) => {
         const el = document.createElement(i < chain.length - 1 ? "s" : "span");
         el.textContent = nameOf(person);
@@ -264,11 +179,11 @@
     const ticket = $("ticket").content.firstElementChild.cloneNode(true);
     ticket.querySelector("span").textContent = nameOf(person);
     ticket.querySelector("small").textContent = from === null ? t("opens") : t("takesFrom", nameOf(from));
-    ticket.querySelector(".ticket-number").textContent = present + 1;
+    ticket.querySelector(".ticket-number").textContent = numberOf(present);
     $("tickets").replaceChildren(ticket);
     fitName(ticket);
     if (!animated) document.fonts.ready.then(() => { if (ticket.isConnected) fitName(ticket); });
-    $("live").textContent = from === null ? t("saidOpens", nameOf(person), present + 1) : t("saidTakes", nameOf(person), present + 1, nameOf(from));
+    $("live").textContent = from === null ? t("saidOpens", nameOf(person), numberOf(present)) : t("saidTakes", nameOf(person), numberOf(present), nameOf(from));
     if (animated && !Scene.calm) await ticket.animate(
       [{ transform: "scale(.12) rotate(-14deg)" }, { transform: "scale(1.06) rotate(1deg)", offset: 0.7 }, { transform: "none" }],
       { duration: 480, easing: "cubic-bezier(.2,.8,.3,1)" }).finished;
@@ -291,138 +206,82 @@
   // ---- кнопки и подписи ----
   function refresh() {
     if (!view) return;
-    const { phase } = view, who = Rules.current(view), can = access(), owed = Rules.displaced(view);
-    const lobby = phase === "title";
-    const label = {
-      title: view.names.length < 2 ? "" : "Начать игру",
-      ready: owed !== null ? t("shakeFor", nameOf(owed)) : view.log.length ? t("drawName") : t("shake"),
-      choice: t("shakeNew"),
-      reveal: view.spins ? "К рулетке!" : t("drawName"),
-    }[phase] || "";
-    const allowed = lobby ? isHost : can;
+    const { phase } = view, lobby = phase === "title";
+    const label = lobby ? (view.names.length < 2 ? "" : "Начать игру") : phase !== "reveal" ? ""
+      : !Rules.standing(view).waiting.length ? "Финал!" : Rules.hostTurn(view) ? "Последний подарок — ведущему!" : view.log.at(-1).from === null ? "Крутить следующий подарок" : `Дальше: подарок ${numberOf(view.gift)} ещё ничей`;
     main.textContent = label;
-    main.hidden = !label || !allowed || busy;
-    main.classList.toggle("proxy", can === "proxy" && !lobby);
-    minor.hidden = !isHost || busy;
+    main.hidden = !label || busy;
+    minor.hidden = busy;
     minor.textContent = t(lobby ? "editNames" : "startOver");
+    $("resume").hidden = busy || !lobby || !previous || view.names.length > 0;
     $("moves-open").hidden = !view.log.length;
-    $("turn").textContent = busy ? "" : lobby ? (isHost ? (view.names.length < 2 ? "Нужно хотя бы два участника" : "") : "Ждём, когда ведущий начнёт игру")
-      : phase === "done" ? "" : who === null ? (isHost ? "" : "Ход ведущего")
-      : who === myIndex() && room ? "Твой ход!" : can === "proxy" ? `Ход: ${nameOf(who)}. Можешь нажать за гостя` : can ? "" : `Ход: ${nameOf(who)}`;
+    $("turn").textContent = !busy && lobby && view.names.length < 2 ? "Добавь игроков: имя и номер подарка" : "";
     const says = phase === "reveal" ? JOKES[view.verse.kind][view.verse.i] : phase === "done" ? JOKES.finale[0] : "";
     $("santa-says").textContent = says;
     $("santa-says").hidden = !says || busy;
     drawLobby(lobby);
-    drawChoice(phase === "choice" && !busy, can);
-    Party.refresh(view, { can, isHost, room, me: myIndex(), online: indexes(), busy });
-    askWho();
+    Party.refresh(view, busy);
   }
   function drawLobby(lobby) {
     $("lobby").hidden = !lobby;
     if (!lobby) return;
-    $("room-open").hidden = !isHost || !!room;
-    $("room-link").hidden = !isHost || !room;
-    $("room-copy").disabled = !linked;
-    $("room-copy").textContent = linked ? "Скопировать ссылку для гостей" : "Открываю комнату…";
+    $("add-player").hidden = view.names.length >= Rules.MAX;
+    if (document.activeElement !== $("player-number")) $("player-number").value = freeNumber(players());
+    $("host-pick").hidden = view.names.length < 2;
+    $("host").replaceChildren(new Option("не выбран", ""), ...view.names.map((name, i) => new Option(name, i)));
+    $("host").value = view.host ?? "";
     $("players").replaceChildren(...view.names.map((name, i) => {
-      const li = document.createElement("li");
-      li.textContent = `${i + 1}. ${name}`;
-      li.classList.toggle("on", !!room && online.includes(name));
-      li.classList.toggle("me", name === me);
+      const li = document.createElement("li"), x = document.createElement("button");
+      li.textContent = `${i === view.host ? "👑 " : ""}${name} — подарок ${numberOf(i)}`;
+      x.type = "button";
+      x.textContent = "×";
+      x.setAttribute("aria-label", `Убрать: ${name}`);
+      x.onclick = () => setPlayers(players().filter((p) => p.name !== name));
+      li.append(x);
       return li;
     }));
   }
-  function drawChoice(on, can) {
-    $("choice").hidden = !on;
-    if (!on) return;
-    $("choice-name").textContent = nameOf(view.actor);
-    $("choice-hint").textContent = can ? t("choiceHint") : "Выбирает: отжать чужой подарок или тянуть новый";
-    $("choice-list").replaceChildren(...[...Rules.standing(view).chains].sort((a, b) => a[0] - b[0]).map(([present, chain]) => {
-      const left = swapsLeft(chain), owner = nameOf(chain.at(-1));
-      const li = document.createElement("li"), button = document.createElement("button");
-      const number = document.createElement("b"), name = document.createElement("span"), swaps = document.createElement("small");
-      number.textContent = present + 1;
-      name.textContent = owner;
-      swaps.textContent = t("swapsLeft")[left];
-      button.type = "button";
-      button.disabled = !can;
-      button.classList.toggle("locked", !left);
-      button.setAttribute("aria-label", t("takeLabel", present + 1, owner, swaps.textContent));
-      button.append(number, name, swaps);
-      button.onclick = () => {
-        if (left) return send("take", present);
-        $("warning-h").textContent = t("lockedTitle", present + 1);
-        $("warning-text").textContent = t("lockedText", owner);
-        $("warning").showModal();
-      };
-      li.append(button);
-      return li;
-    }));
-  }
-
-  // ---- «Кто ты?» ----
-  let skipped = false;
-  function askWho() {
-    const dialog = $("who");
-    const need = room && linked && !me && !skipped && $("adult").open === false;
-    if (!need) { if (dialog.open) dialog.close(); return; }
-    const free = state.names.filter((n) => !online.includes(n));
-    $("who-list").replaceChildren(...free.map((name) => {
-      const li = document.createElement("li"), b = document.createElement("button");
-      b.type = "button";
-      b.textContent = name;
-      b.onclick = () => pickName(name);
-      li.append(b);
-      return li;
-    }));
-    $("who-new").hidden = state.phase !== "title";
-    if (!dialog.open) { $("who-error").textContent = ""; dialog.showModal(); }
-  }
-  function pickName(name) {
-    if (!isHost) return net.send({ t: "claim", name });
-    const got = claim(name, online);
-    if (typeof got === "string") { $("who-error").textContent = got; return; }
-    me = got.name;
-    store.set(ME, me);
-    if (got.added) { presenceNames(); setNames([...state.names, me]); }
-    presence();
-  }
-  $("who-new").onsubmit = (e) => { e.preventDefault(); pickName($("who-name").value); };
-  $("who-skip").onclick = () => { skipped = true; $("who").close(); };
-  $("who").addEventListener("cancel", (e) => e.preventDefault());
 
   // ---- нажатия ----
-  main.onclick = () => {
-    if (busy || !view) return;
-    send({ title: "start", choice: "shake" }[view.phase] || "go");
-  };
+  main.onclick = () => send(view.phase === "title" ? "start" : "go");
+  $("resume").onclick = () => { state = previous; commit(); };
   Party.connect(send, nameLine);
-  $("room-open").onclick = () => {
-    if (location.protocol === "file:") return note("Чтобы звать гостей, сайт нужно выложить в интернет. Из файла можно играть только на одном экране");
-    // Имена-заглушки гостям не нужны: каждый впишет своё.
-    if (state.names.join() === PLAYERS.join() && PLAYERS.every((n) => /^Person \d+$/.test(n))) { state.names = []; setNames([]); }
-    openRoom(Net.newRoom());
+  // ---- быстрое добавление; список можно вставить через запятую или с новой строки: «Бек 7, Валера 3» ----
+  function addPlayers(text) {
+    const list = players(), added = text.split(/[,;\n]/).map(parse).filter((p) => p.name);
+    if (added.length === 1 && added[0].num === null) added[0].num = Number($("player-number").value);
+    // Сначала занимаем указанные номера, потом раздаём свободные.
+    const all = [...list, ...added];
+    for (const p of added) if (p.num === null) p.num = freeNumber(all);
+    const problem = added.length ? problemWith(all) : "Впиши имя";
+    $("player-error").textContent = problem;
+    if (problem) return false;
+    $("player-number").blur();
+    setPlayers(all);
+    return true;
+  }
+  $("add-player").onsubmit = (e) => {
+    e.preventDefault();
+    if (addPlayers($("player-name").value)) $("player-name").value = "";
+    $("player-name").focus();
   };
-  $("room-copy").onclick = async () => {
-    const link = `${location.origin}${location.pathname}#room=${room}`;
-    try { await navigator.clipboard.writeText(link); $("room-copy").textContent = "Скопировано! Кидай в чат"; }
-    catch { prompt("Ссылка для гостей:", link); }
+  $("host").onchange = (e) => setPlayers(players().map((p, i) => ({ ...p, host: String(i) === e.target.value })));
+  $("player-name").onpaste = (e) => {
+    const text = e.clipboardData.getData("text");
+    if (!/\n/.test(text.trim())) return;
+    e.preventDefault();
+    addPlayers(text);
   };
   $("moves-open").onclick = () => {
     $("moves-list").replaceChildren(...view.log.map(({ person, present, from }) => {
       const li = document.createElement("li");
-      li.textContent = from === null ? t("movedOpen", nameOf(person), present + 1) : t("movedTake", nameOf(person), present + 1, nameOf(from));
+      li.textContent = from === null ? t("movedOpen", nameOf(person), numberOf(present)) : t("movedTake", nameOf(person), numberOf(present), nameOf(from));
       return li;
     }));
-    if (view.trade) {
-      const li = document.createElement("li");
-      li.textContent = `Финальный обмен: ${nameOf(view.trade.a)} ⇄ ${nameOf(view.trade.b)}`;
-      $("moves-list").append(li);
-    }
     $("moves").showModal();
   };
 
-  // ---- чем трясём: у каждого своё ----
+  // ---- посуда деда ----
   const prefs = { container: "jar", ...store.get(PREFS) };
   if (!CONTAINERS[prefs.container]) prefs.container = "jar";
   for (const [name, c] of Object.entries(CONTAINERS)) {
@@ -437,72 +296,45 @@
     Scene.setContainer(prefs.container);
   };
 
-  // ---- список имён у ведущего ----
+  // ---- список имён и номеров ----
   const rows = $("rows");
-  function renumber() {
-    [...rows.children].forEach((li, i) => {
-      li.querySelector("b").textContent = i + 1;
-      li.querySelector("input").setAttribute("aria-label", t("rowLabel", i + 1));
-      li.querySelector("button").setAttribute("aria-label", t("removeLabel", i + 1));
-    });
-    $("add").hidden = rows.children.length >= Rules.MAX;
-  }
-  function addRow(value = "") {
+  const rowPlayers = () => [...rows.children].map((li) => {
+    const [name, num] = li.querySelectorAll("input");
+    return { name: clean(name.value), num: Number(num.value), host: li.dataset.host === "true" };
+  });
+  function addRow(player = { name: "", num: freeNumber(rowPlayers()) }) {
     const li = document.createElement("li");
-    li.innerHTML = `<b></b><input maxlength="40" autocomplete="off"><button type="button">${t("remove")}</button>`;
-    const input = li.querySelector("input");
-    input.value = value;
-    li.querySelector("button").onclick = () => { li.remove(); renumber(); };
-    input.onkeydown = (e) => {
-      if (e.key !== "Enter" || e.isComposing) return;
-      e.preventDefault();
-      if (!li.nextElementSibling && rows.children.length < Rules.MAX) addRow();
-      li.nextElementSibling?.querySelector("input").focus();
-    };
-    input.onpaste = (e) => {
-      const list = e.clipboardData.getData("text").split(/\r?\n/).map(clean).filter(Boolean);
-      if (list.length < 2) return;
-      e.preventDefault();
-      // Список, вставленный в первое поле, заменяет всё; в другое — продолжает вниз.
-      const start = [...rows.children].indexOf(li);
-      while (rows.children.length > start) rows.lastChild.remove();
-      list.forEach(addRow);
-      $("error").textContent = rows.children.length > Rules.MAX ? t("tooMany", Rules.MAX) : "";
-    };
+    li.dataset.host = Boolean(player.host);
+    li.innerHTML = `<input maxlength="40" autocomplete="off" aria-label="${t("rowLabel")}"><input class="number" type="number" min="1" max="${Rules.MAX_NUMBER}" aria-label="${t("numberLabel")}"><button type="button">${t("remove")}</button>`;
+    const [name, num] = li.querySelectorAll("input");
+    name.value = player.name;
+    num.value = player.num;
+    const count = () => { $("add").hidden = rows.children.length >= Rules.MAX; };
+    li.querySelector("button").onclick = () => { li.remove(); count(); };
     rows.append(li);
-    renumber();
-    return input;
-  }
-  function problemWith(names) {
-    if (names.length < 2 && !room) return t("tooFew");
-    if (names.length > Rules.MAX) return t("tooMany", Rules.MAX);
-    const blank = names.indexOf("");
-    if (blank >= 0) return t("blank", blank + 1);
-    const seen = names.map((n) => n.toLocaleLowerCase());
-    const repeated = names.find((n, i) => seen.indexOf(seen[i]) !== i);
-    return repeated ? t("twice", repeated) : "";
+    count();
+    return name;
   }
   $("add").onclick = () => addRow().focus();
   $("setup").querySelector("form").onsubmit = (e) => {
-    const names = [...rows.querySelectorAll("input")].map((i) => clean(i.value));
-    const problem = problemWith(names);
+    const list = rowPlayers(), problem = problemWith(list);
     $("error").textContent = problem;
     if (problem) return e.preventDefault();
-    setNames(names);
-    presence();
+    setPlayers(list);
   };
   const restart = () => $("reset").showModal();
   $("party-reset").onclick = restart;
   minor.onclick = () => {
     if (state.phase !== "title") return restart();
-    // Пока окно открыто, гость мог добавиться сам: берём свежий список.
     rows.replaceChildren();
-    state.names.forEach((n) => addRow(n));
+    players().forEach((p) => addRow(p));
     $("error").textContent = "";
     $("setup").showModal();
   };
-  $("reset-yes").onclick = () => { $("reset").close(); Voice.hush(); setNames(state.names); };
+  $("reset-yes").onclick = () => { $("reset").close(); Voice.hush(); setPlayers(players()); };
   document.querySelectorAll("[data-close]").forEach((b) => { b.onclick = () => b.closest("dialog").close(); });
+
+  const placeholders = (names) => names.length > 0 && names.every((n) => /^Person \d+$/.test(n));
 
   // ---- вход 18+ ----
   function adult(then) {
@@ -516,18 +348,14 @@
   document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = t(el.dataset.t); });
   document.title = t("title");
   Scene.setContainer(prefs.container);
-  addEventListener("hashchange", () => location.reload());
   adult(() => {
-    if (!isHost) return joinRoom();
+    // Всегда начинаем с пустого списка. Прошлую партию возвращает отдельная кнопка.
     const saved = store.get(KEY);
-    // Правка players.js заменяет сохранённую партию.
-    const source = PLAYERS.join("\n");
-    const usable = saved?.v === 2 && store.get("ssl-source") === source;
-    store.set("ssl-source", source);
-    state = usable ? saved : Rules.fresh(PLAYERS);
-    const old = usable && store.get(ROOM);
-    if (old) { const mine = store.get(ME); if (state.names.includes(mine)) { me = mine; online = [me]; } }
+    const names = Array.isArray(saved?.names) && !placeholders(saved.names) ? saved.names : [];
+    // Партия из старой версии игры не подходит, но имена, номера и ведущего из неё берём.
+    const same = names.length > 0 && Array.isArray(saved.nums) && saved.nums.length === names.length;
+    if (names.length) previous = saved.v === 5 ? saved : Rules.fresh(names, same ? saved.nums : undefined, same ? saved.host ?? null : null);
+    state = Rules.fresh([]);
     enqueue(structuredClone(state));
-    if (old) openRoom(old);
   });
 })();

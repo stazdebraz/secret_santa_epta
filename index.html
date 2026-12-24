@@ -15,7 +15,7 @@
   <g id="shelves"></g>
 
   <defs><clipPath id="torso"><path d="M318 700 V520 Q318 425 420 415 H580 Q682 425 682 520 V700Z"/></clipPath></defs>
-  <g id="santa">
+  <g id="santa" style="display:none">
     <g data-slot="back"></g>
     <path d="M318 700 V520 Q318 425 420 415 H580 Q682 425 682 520 V700Z" fill="#f7f7f2"/>
     <g data-part="vest"><path d="M352 700 V424 Q385 414 430 414 L500 560 L570 414 Q615 414 648 424 V700Z" fill="#d9352b"/>
@@ -46,6 +46,7 @@
   </g>
 
   <g id="arms" fill="none" stroke-linecap="round" stroke-linejoin="round"></g>
+  <g id="host-santa"><g id="host-body"></g><g id="host-head"><g class="idle"><image/><image class="mouth-open"/></g></g></g>
 
   <rect x="-3000" y="628" width="7000" height="100" fill="#e0a23b"/>
   <rect x="-3000" y="674" width="7000" height="60" fill="#a8681f"/>
@@ -71,15 +72,9 @@
     <div class="ticket-number"></div>
   </div>
 </template>
-<section id="choice" aria-labelledby="choice-name" hidden>
-  <h2 id="choice-name"></h2>
-  <p id="choice-hint"></p>
-  <ul id="choice-list"></ul>
-</section>
 <p id="live" class="sr" aria-live="assertive"></p>
 
 <p id="santa-says" hidden></p>
-<p id="net-note" role="status" hidden></p>
 
 <div id="controls">
   <p id="finale" data-t="finale"></p>
@@ -88,14 +83,20 @@
   </form>
   <div id="lobby" hidden>
     <ul id="players" aria-label="Участники"></ul>
-    <button id="room-open" type="button">🔗 Позвать гостей по ссылке</button>
-    <div id="room-link" hidden><button id="room-copy" type="button"></button></div>
+    <form id="add-player">
+      <input id="player-name" maxlength="1300" autocomplete="off" placeholder="Имя игрока" aria-label="Имя игрока">
+      <label>Подарок № <input id="player-number" type="number" min="1" max="999" inputmode="numeric"></label>
+      <button type="submit">Добавить игрока</button>
+    </form>
+    <label id="host-pick" hidden>👑 Ведущий, ему последний подарок: <select id="host"></select></label>
+    <p id="player-error" role="alert"></p>
   </div>
   <p id="turn" aria-live="polite"></p>
   <button id="main" type="button" hidden></button>
   <div class="links">
     <button id="moves-open" type="button" data-t="seeMoves" hidden></button>
     <button id="minor" type="button"></button>
+    <button id="resume" type="button" hidden>Вернуть прошлую игру</button>
   </div>
 </div>
 
@@ -122,13 +123,7 @@
   <div class="actions"><button type="button" class="strong" data-close data-t="close"></button></div>
 </dialog>
 
-<dialog id="warning" role="alertdialog" aria-labelledby="warning-h" aria-describedby="warning-text">
-  <h2 id="warning-h"></h2>
-  <p id="warning-text"></p>
-  <div class="actions"><button type="button" class="strong" data-close data-t="chooseAgain"></button></div>
-</dialog>
-
-<dialog id="party" aria-label="Рулетка">
+<dialog id="party" aria-label="Ход игры" tabindex="-1">
   <div class="party-grid">
     <div id="party-left">
       <svg id="wheel-box" viewBox="-210 -226 420 436" aria-hidden="true">
@@ -142,10 +137,7 @@
       <div id="party-card" aria-live="polite"></div>
       <p id="clock" class="timer" hidden></p>
       <button id="spin" type="button">Крутить!</button>
-      <p id="party-votes"></p>
       <div id="party-buttons"></div>
-      <details id="party-host" hidden></details>
-      <ul id="scores" aria-label="Очки"></ul>
     </div>
   </div>
   <div class="party-foot">
@@ -160,17 +152,6 @@
   <div class="actions"><button type="button" class="plain" id="adult-no">Нет</button><button type="button" class="strong" id="adult-yes">Да, погнали!</button></div>
 </dialog>
 
-<dialog id="who" aria-labelledby="who-h">
-  <h2 id="who-h">Ты кто такой?</h2>
-  <p>Выбери себя в списке или впиши имя.</p>
-  <ul id="who-list"></ul>
-  <form id="who-new"><input id="who-name" maxlength="40" autocomplete="off" placeholder="Твоё имя" aria-label="Твоё имя"><button type="submit" class="strong">Я в деле</button></form>
-  <p id="who-error" role="alert"></p>
-  <div class="actions"><button type="button" class="plain" id="who-skip">Просто посмотреть</button></div>
-</dialog>
-
-<script src="lib/peerjs.min.js"></script>
-<script src="players.js"></script>
 <script src="draw.js"></script>
 <script src="strings.js"></script>
 <script src="jokes.js"></script>
@@ -180,7 +161,6 @@
 <script src="decor.js"></script>
 <script src="scene.js"></script>
 <script src="voice.js"></script>
-<script src="net.js"></script>
 <script src="party.js"></script>
 <script src="game.js"></script>
 </body>

@@ -83,7 +83,24 @@ const COSTUMES = (() => {
       front: '<path d="M432 586 H548 Q548 676 490 676 Q432 676 432 586Z" fill="#f7f7f2"/><path d="M548 604 Q592 604 582 636 Q570 656 538 648" fill="none" stroke="#f7f7f2" stroke-width="11"/><ellipse cx="490" cy="588" rx="58" ry="11" fill="#a8581f"/><path d="M470 566 q-14 -20 0 -38 M508 566 q-14 -20 0 -38" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" opacity=".8"/>',
       noTie: true,
     },
-    // ---- конкурсы и сценарии ----
+    dog: {
+      body: body("#e0a050") + '<ellipse cx="500" cy="620" rx="112" ry="118" fill="#f8ead2"/><path d="M400 520 Q500 575 600 520" fill="none" stroke="#d9352b" stroke-width="22"/><circle cx="500" cy="560" r="21" fill="#f7c437"/>',
+      face: '<ellipse cx="500" cy="318" rx="25" ry="18" fill="#25201c"/><path d="M485 384 h30 v26 q-15 20 -30 0Z" fill="#ff7f8f"/>',
+      hat: '<path d="M396 262 L392 120 L456 178 Q500 168 544 178 L608 120 L604 262 Q500 218 396 262Z" fill="#e0a050"/><path d="M408 202 L406 150 L438 184Z M592 202 L594 150 L562 184Z" fill="#8a5a2c"/><ellipse cx="462" cy="232" rx="15" ry="9" fill="#f8ead2"/><ellipse cx="538" cy="232" rx="15" ry="9" fill="#f8ead2"/>',
+      noTie: true,
+    },
+    wizard: {
+      body: body("#3d3a9c") + '<g fill="#f7c437">' + [[370, 520], [450, 610], [380, 670], [570, 570], [630, 500], [620, 660], [510, 680]].map(([x, y]) => `<path transform="translate(${x} ${y})" d="M0 -17 L5 -5 L17 0 L5 5 L0 17 L-5 5 L-17 0 L-5 -5Z"/>`).join("") + "</g>",
+      hat: '<path d="M412 232 L486 84 Q520 30 590 58 Q548 78 556 118 L590 232Z" fill="#3d3a9c"/><path d="M340 240 Q500 178 660 240 Q500 278 340 240Z" fill="#2c2a78"/><g fill="#f7c437"><path transform="translate(480 180)" d="M0 -17 L5 -5 L17 0 L5 5 L0 17 L-5 5 L-17 0 L-5 -5Z"/><path transform="translate(530 130)" d="M0 -13 L4 -4 L13 0 L4 4 L0 13 L-4 4 L-13 0 L-4 -4Z"/></g>',
+      front: '<g transform="rotate(24 640 600)"><rect x="632" y="540" width="15" height="150" rx="5" fill="#5b3a1f"/><path transform="translate(640 520)" d="M0 -38 L10 -10 L38 0 L10 10 L0 38 L-10 10 L-38 0 L-10 -10Z" fill="#ffe27a"/></g>',
+      noTie: true,
+    },
+    patsan: {
+      body: body("#1b2230") + '<path d="M500 470 V700" stroke="#f7f7f2" stroke-width="6"/><g stroke="#f7f7f2" stroke-width="7" fill="none"><path d="M340 505 V700 M356 492 V700 M372 482 V700"/><path d="M660 505 V700 M644 492 V700 M628 482 V700"/></g><path d="M432 478 Q500 610 568 478" fill="none" stroke="#f7c437" stroke-width="13" stroke-dasharray="15 6"/><circle cx="500" cy="556" r="21" fill="#f7c437"/>',
+      hat: '<path d="M398 232 Q392 150 500 142 Q608 150 602 232Z" fill="#3b3f4a"/><path d="M384 238 Q500 196 616 238 Q560 262 500 260 Q440 262 384 238Z" fill="#25282f"/><circle cx="500" cy="145" r="9" fill="#25282f"/>',
+      noTie: true,
+    },
+    // ---- вопросы и сценарии ----
     showman: {
       body: body("#1b2230") + lapels("#0d121c"),
       hat: '<rect x="418" y="70" width="164" height="162" rx="10" fill="#1b2230"/><rect x="418" y="182" width="164" height="30" fill="#d9352b"/><rect x="366" y="222" width="268" height="24" rx="12" fill="#1b2230"/>',
@@ -133,6 +150,13 @@ const COSTUMES = (() => {
       hat: '<path d="M500 60 L380 250 Q500 214 620 250Z" fill="#2f9d57"/><path d="M500 14 l14 30 33 4 -24 23 6 33 -29 -16 -29 16 6 -33 -24 -23 33 -4Z" fill="#f7c437"/>' + dots([[460, 180], [540, 196], [500, 138]], 12, "#d9352b"),
       noTie: true,
     },
+    professor: {
+      body: body("#6b3f2a") + lapels("#4d2b1b") + '<path d="M500 470 L520 610 L500 636 L480 610Z" fill="#2f7f6d"/>',
+      face: '<g fill="#fff" fill-opacity=".35" stroke="#25343a" stroke-width="8"><rect x="420" y="262" width="68" height="54" rx="14"/><rect x="512" y="262" width="68" height="54" rx="14"/><path d="M488 284 H512"/></g>',
+      hat: '<path d="M410 176 H590 V240 Q500 262 410 240Z" fill="#1b2230"/><path d="M500 104 L668 164 L500 224 L332 164Z" fill="#2b3550"/><path d="M500 164 L632 184 V256" fill="none" stroke="#f7c437" stroke-width="7"/><path d="M620 250 H644 L650 296 H614Z" fill="#f7c437"/>',
+      front: '<g transform="rotate(-16 390 620)"><rect x="336" y="560" width="112" height="136" rx="6" fill="#d9352b"/><rect x="336" y="560" width="17" height="136" fill="#a3231d"/><text x="402" y="654" font-size="74" font-weight="900" text-anchor="middle" fill="#fff">?</text></g>',
+      noTie: true,
+    },
     finale: { face: shades },
   };
 })();
@@ -140,7 +164,7 @@ const COSTUMES = (() => {
 const Wardrobe = (() => {
   const NS = "http://www.w3.org/2000/svg";
   // Наряд по заданию: свой у шутки или общий для категории.
-  const BY_KIND = { contest: "showman", poem: "poet", fine: "cop", all: "clown", jackpot: "king", steal: "thief", finale: "finale" };
+  const BY_KIND = { meme: "clown", hard: "thief", steal: "thief", finale: "finale" };
   const pick = (kind, item) => item?.costume || BY_KIND[kind] || "santa";
 
   function dress(santa, id) {
@@ -164,11 +188,82 @@ const Wardrobe = (() => {
     const copy = santa.cloneNode(true);
     copy.removeAttribute("id");
     copy.querySelectorAll("[id]").forEach((el) => {
-      if (el.id === "eyes-shut") el.remove();
-      else el.removeAttribute("id");
+      el.dataset.id = el.id;
+      el.removeAttribute("id");
     });
     target.replaceChildren(copy);
     return copy;
   }
-  return { dress, clone, pick };
+  // Как дед двигается в костюме: [тело, голова] — имена и длительности анимаций из party.css.
+  const MOVES = {
+    santa: ["sway 4s", "tilt 3.1s"], reindeer: ["stomp 1.6s", "wag 1.1s"], cat: ["sway 2.6s", "tilt 1.7s"],
+    socks: ["breathe 4s", "mope 4s"], lamp: ["dance 1.4s", "tilt 2.3s"], barrel: ["itch 2.4s", "mope 3s"],
+    bear: ["stomp 1.2s", "nod 1.2s"], mandarin: ["itch 2.4s", "wag 2.4s"], granny: ["breathe 2.4s", "nod 1.3s"],
+    salute: ["quiver 2s", "wag 2s"], frog: ["hop 1.3s", "nod 1.3s"], wizard: ["float 3s", "tilt 3.6s"],
+    patsan: ["breathe 2s", "nod .9s"], showman: ["sway 1.6s", "tilt 1.6s"], poet: ["sway 5s", "drama 5s"],
+    cop: ["breathe 3s", "look 3.4s"], clown: ["squash 1s", "tilt 1.4s"], king: ["breathe 3.6s", "drama 4.4s"],
+    thief: ["sneak 3s", "look 2.2s"], rapper: ["squash .9s", "nod .45s"], tree: ["quiver 4s", "look 6s"],
+    professor: ["itch 1.3s", "wag .8s"], finale: ["dance 1.1s", "tilt .8s"],
+  };
+  function move(santa, name) {
+    const [whole, head] = MOVES[name] || MOVES.santa;
+    santa.style.animation = `${whole} ease-in-out infinite`;
+    const top = santa.querySelector("[data-id='head']");
+    if (top) top.style.animation = `${head} ease-in-out infinite`;
+  }
+  // Костюмы с готовыми картинками: santa/имя.webp и santa/имя-open.webp (тот же кадр, рот открыт).
+  // Для остальных костюмов показываем рисунок из COSTUMES.
+  const PAINTED = new Set(["santa", "patsan", "granny", "cat", "cop", "king", "professor", "poet", "clown", "barrel", "thief", "lamp",
+    "bear", "reindeer", "mandarin", "salute", "showman", "socks", "frog", "rapper", "wizard", "tree", "finale"]);
+  const files = (name) => [`santa/${name}.webp`, `santa/${name}-open.webp`];
+  const loaded = [];
+  // Дед для окна хода: возвращает функцию «надеть костюм».
+  function portrait(source, target) {
+    const drawn = clone(source, target);
+    const painted = document.createElementNS(NS, "g");
+    painted.innerHTML = '<image/><image class="mouth-open"/>';
+    // Низ картинки уходит за край окна, чтобы при наклоне не было видно обреза.
+    for (const img of painted.children) for (const [k, v] of Object.entries({ x: 228, y: 5, width: 544, height: 725 })) img.setAttribute(k, v);
+    target.append(painted);
+    // Грузим заранее, чтобы дед не появлялся с задержкой.
+    for (const name of PAINTED) for (const src of files(name)) { const img = new Image(); img.src = src; loaded.push(img); }
+    return (name) => {
+      const has = PAINTED.has(name);
+      drawn.style.display = has ? "none" : "";
+      painted.style.display = has ? "" : "none";
+      if (has) files(name).forEach((src, i) => painted.children[i].setAttribute("href", src));
+      else dress(drawn, name);
+      move(has ? painted : drawn, name);
+    };
+  }
+
+  // Дед за стойкой: голова с картинки (santa/head-*.webp), а туловище и рукава нарисованы здесь,
+  // потому что руки с банками двигает scene.js.
+  const LINE = 'stroke="#0d0a0b" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"';
+  const COAT = "M290 700 Q286 540 312 486 Q336 446 420 428 H580 Q664 446 688 486 Q714 540 710 700Z";
+  const COLLAR = "M366 470 Q344 440 374 424 Q500 380 626 424 Q656 440 634 470 Q640 500 604 508 Q590 536 552 540 H448 Q410 536 396 508 Q360 500 366 470Z";
+  const coat = (fill, inside, over = "") => `<clipPath id="coat"><path d="${COAT}"/></clipPath><path d="${COAT}" fill="${fill}"/><g clip-path="url(#coat)">${inside}</g><path d="${COAT}" fill="none" ${LINE}/>${over}`;
+  const shade = '<path d="M280 720 V480 Q330 560 350 720Z M720 720 V480 Q670 560 650 720Z" fill="#000" opacity=".28"/>';
+  const fur = `<path d="${COLLAR}" fill="#f8efe6" ${LINE}/><path d="M396 502 Q500 556 604 502 Q590 530 552 536 H448 Q410 530 396 502Z" fill="#c9bfc0"/>`;
+  const HOSTS = {
+    santa: { x: 248, y: 110, sleeve: "#c50514", cuff: "#f8efe6",
+      body: coat("#c50514", `${shade}<path d="M462 480 H538 Q530 560 540 700 H460 Q470 560 462 480Z" fill="#f8efe6" ${LINE}/>`, fur) },
+    thief: { x: 221, y: 101, sleeve: "#2c282a", cuff: "#f3ece6",
+      body: coat("#f3ece6", `${[455, 529, 603].map((y) => `<path d="M270 ${y} Q500 ${y + 40} 730 ${y} V${y + 36} Q500 ${y + 76} 270 ${y + 36}Z" fill="#2c282a"/>`).join("")}${shade}`) },
+    finale: { x: 252, y: 101, sleeve: "#d80a16", cuff: "#fff",
+      body: coat("#d80a16", `${shade}<path d="M420 420 L500 720 L580 420Z" fill="#fff" ${LINE}/><g fill="#ffcf1f" ${LINE}><path d="M420 430 L380 540 L424 560 L400 700 H486Z"/><path d="M580 430 L620 540 L576 560 L600 700 H514Z"/></g>`,
+        `${fur}<g fill="#e3101c" ${LINE}><path d="M500 556 L428 522 Q418 556 428 592Z M500 556 L572 522 Q582 556 572 592Z"/><rect x="482" y="538" width="36" height="36" rx="10"/></g>`) },
+  };
+  function host(name) {
+    const look = HOSTS[name] || HOSTS.santa, at = document.getElementById.bind(document);
+    const file = `santa/head-${HOSTS[name] ? name : "santa"}`;
+    at("host-body").innerHTML = look.body;
+    [...at("host-head").querySelectorAll("image")].forEach((img, i) => {
+      for (const [k, v] of Object.entries({ href: `${file}${i ? "-open" : ""}.webp`, x: look.x, y: look.y, width: 504, height: 448 })) img.setAttribute(k, v);
+    });
+    at("arms").style.setProperty("--sleeve", look.sleeve);
+    at("arms").style.setProperty("--cuff", look.cuff);
+  }
+  for (const name in HOSTS) for (const end of ["", "-open"]) { const img = new Image(); img.src = `santa/head-${name}${end}.webp`; loaded.push(img); }
+  return { dress, pick, portrait, host };
 })();

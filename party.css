@@ -15,17 +15,11 @@
 #party-card .party-name { font-size: clamp(2.6rem, 9vh, 5rem); color: #a3231d; }
 .party-kind { font-weight: 900; color: #a3231d; }
 .party-hint { font-weight: 800; }
-.poem { white-space: pre-line; font-weight: 700; }
-.meme { width: min(100%, 27rem); padding: .8rem; border-radius: 8px; background: linear-gradient(160deg, #23364d, #6b2d5c); color: #fff; text-transform: uppercase; }
-.meme b { display: block; font: 900 clamp(1.3rem, 3.2vh, 2rem)/1.1 Impact, 'Arial Narrow', sans-serif; text-shadow: 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000; }
 .meme-emoji { font-size: clamp(4rem, 14vh, 8rem); line-height: 1.25; }
-.meme img { display: block; max-width: 100%; max-height: 36vh; margin: .5rem auto; }
 #spin { padding: .2em 1.1em .28em; border-radius: 10px; background: var(--yellow); color: var(--ink); font-size: clamp(1.8rem, 5vh, 3rem); font-weight: 900; box-shadow: 0 7px 0 #b27c12; }
 .timer { padding: .2rem 1rem; border-radius: 8px; background: var(--ink); color: #fff; font-weight: 900; font-size: 1.8rem; }
 #party-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
 #party-buttons .plain { color: var(--white); }
-#scores { list-style: none; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem .6rem; }
-#scores li { padding: .1rem .7rem; border-radius: 6px; background: var(--ink); font-weight: 800; }
 .party-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .4rem 1rem; margin-top: .8rem; }
 .party-foot .plain { color: var(--white); }
 @media (max-width: 760px) {
@@ -40,32 +34,15 @@
 #party-left { display: grid; justify-items: center; min-width: 0; }
 #party-santa { width: 100%; max-height: 72vh; }
 #party[data-left="wheel"] #party-santa, #party[data-left="santa"] #wheel-box { display: none; }
-#party-votes { font-weight: 800; }
 #party-buttons .timer { cursor: pointer; }
-#party-buttons .picked { box-shadow: 0 0 0 4px var(--yellow); }
-#party .proxy, #main.proxy { background: #8fcac3; color: var(--ink); box-shadow: none; }
-#party-host { max-width: 100%; }
-#party-host summary { cursor: pointer; opacity: .85; }
-#party-host .plain { color: var(--white); }
 .party-call { font-weight: 800; }
 
-/* ---- комната ---- */
-#lobby { display: flex; flex-direction: column; align-items: center; gap: .5rem; max-width: min(46rem, 94vw); }
+/* ---- список игроков ---- */
+#lobby { display: flex; flex-direction: column; align-items: center; gap: .5rem; max-width: min(56rem, 94vw); }
 #players { list-style: none; padding: .2rem; display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem .4rem; max-height: 6.2rem; overflow: auto; }
 #players li { padding: 0 .7rem .1rem; border-radius: 6px; background: var(--ink); font-size: 1.15rem; }
-#players li.on::before { content: "● "; color: #5fe08a; }
-#players li.me { box-shadow: inset 0 0 0 2px var(--yellow); }
-#room-open, #room-copy { padding: .2rem 1.1rem .3rem; border-radius: 8px; background: var(--red); color: #fff; font-weight: 800; }
-#room-copy:disabled { opacity: .7; }
 #turn { font-weight: 800; }
 #turn:empty { display: none; }
-#net-note { position: fixed; left: 50%; top: 1rem; translate: -50% 0; z-index: 5; max-width: 92vw; padding: .5rem 1.2rem; border-radius: 8px; background: var(--ink); color: #fff; font-weight: 800; text-align: center; }
-#who-list { list-style: none; padding: 0; margin: .8rem 0; display: flex; flex-wrap: wrap; gap: .5rem; max-height: 40vh; overflow: auto; }
-#who-list button { padding: .2rem .9rem .3rem; border-radius: 6px; background: var(--yellow); font-weight: 800; }
-#who-new { display: flex; gap: .6rem; }
-#who-new input { flex: 1; min-width: 0; padding: .3rem .6rem; background: #fff; border: 2px solid #6d8a88; border-radius: 4px; }
-#who-error { color: #a3231d; font-weight: 800; }
-#choice-list button:disabled { cursor: default; }
 @media (max-width: 760px) { #party-santa { max-height: 30vh; } #santa-says { bottom: 13rem; } }
 /* Подарок отжали: билет ниже и меньше, видно деда в маске */
 #tickets.low { top: 63%; }
@@ -73,3 +50,91 @@
 #tickets.low small { font-size: clamp(1.3rem, 4vw, 2.2rem); }
 @media (max-aspect-ratio: 1/1) { #tickets.low { top: 57%; } #tickets.low .ticket { --h: 40vw; } }
 @media (max-width: 760px) { .meme-emoji { font-size: 3.7rem; } }
+
+/* ---- викторина ---- */
+#party-card .question { font-size: clamp(1.7rem, 4.4vh, 2.8rem); }
+#party-buttons.quiz { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+#party-buttons.quiz .option { padding: .5rem .8rem; font-size: clamp(1.2rem, 2.8vh, 1.8rem); line-height: 1.15; }
+#party-buttons.quiz .timer { grid-column: 1 / -1; justify-self: center; order: -1; font-size: 1.4rem; }
+#party-buttons.quiz .plain { grid-column: 1 / -1; }
+.answer { font-weight: 900; color: #1f7a41; }
+
+/* ---- добавить игрока ---- */
+#add-player { display: flex; gap: .5rem; max-width: 92vw; }
+#add-player input { width: 15rem; min-width: 0; padding: .25rem .8rem; border: 0; border-radius: 8px; background: var(--white); color: var(--ink); }
+#add-player button { padding: .2rem 1rem .3rem; border-radius: 8px; background: var(--red); color: #fff; font-weight: 800; white-space: nowrap; }
+#player-error { padding: 0 .8rem; border-radius: 6px; background: var(--white); color: #a3231d; font-weight: 800; }
+#player-error:empty { display: none; }
+#players li button { margin-left: .35rem; padding: 0 .3rem; background: none; opacity: .75; font-weight: 900; }
+#players li button:hover { opacity: 1; }
+#add-player { flex-wrap: wrap; justify-content: center; align-items: center; }
+#add-player label { display: flex; align-items: center; gap: .4rem; font-weight: 800; }
+#add-player #player-number { width: 4.6rem; }
+#rows .number { flex: none; width: 5rem; }
+
+/* ---- ход ---- */
+.answer.bad { color: #a3231d; }
+.party-note { font-size: .8em; opacity: .8; }
+#party-buttons { max-height: 34vh; overflow: auto; padding: 4px; }
+#party-buttons .play { background: var(--yellow); color: var(--ink); font-size: clamp(1.4rem, 3.4vh, 2.1rem); flex-basis: 100%; }
+#party-buttons .theft { background: #1b2230; }
+#party:focus { outline: none; }
+
+/* ---- ведущий ---- */
+#host-pick { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .2rem .5rem; font-weight: 800; }
+#host-pick[hidden] { display: none; }
+#host { max-width: 14rem; padding: .2rem .5rem; border: 0; border-radius: 8px; background: var(--white); color: var(--ink); font: inherit; }
+#party-buttons .accept { background: var(--yellow); color: var(--ink); }
+
+/* ---- ответы-картинки ---- */
+.said { font-weight: 900; font-size: 1.15em; }
+.said-pic { font-weight: 800; }
+.said-pic img { display: block; max-width: 100%; height: 30vh; margin: 0 auto .3rem; border-radius: 8px; object-fit: contain; }
+.pics .party-grid { grid-template-columns: minmax(0, .62fr) minmax(0, 1.4fr); }
+.pics #party-card { min-height: 0; }
+.pics #party-buttons { max-height: none; }
+#party-buttons .pic { display: flex; flex-direction: column; justify-content: flex-start; gap: .3rem; padding: .35rem .35rem .45rem; font-size: clamp(1rem, 2.4vh, 1.5rem); }
+#party-buttons .pic img { width: 100%; height: 16.5vh; object-fit: contain; border-radius: 6px; background: var(--white); }
+@media (max-width: 760px) { .pics .party-grid { grid-template-columns: minmax(0, 1fr); } .pics #party-santa { max-height: 14vh; } #party-buttons .pic img { height: 13vh; } }
+
+/* ---- живой дед ---- */
+#party-santa { overflow: visible; clip-path: inset(-25% -25% 0 -25%); }
+#party-santa > g { transform-origin: 500px 700px; }
+#party-santa [data-id="head"] { transform-origin: 500px 440px; }
+@keyframes breathe { 50% { transform: scale(1.012, 1.03); } }
+@keyframes sway { 0%, 100% { transform: translateY(8px) rotate(-2.5deg); } 50% { transform: translateY(8px) rotate(2.5deg); } }
+@keyframes stomp { 0%, 100% { transform: translate(-12px, 6px) rotate(-3deg); } 25%, 75% { transform: translateY(-12px); } 50% { transform: translate(12px, 6px) rotate(3deg); } }
+@keyframes hop { 0%, 55%, 100% { transform: none; } 10%, 48% { transform: scale(1.05, .93); } 30% { transform: translateY(-28px) scale(.97, 1.04); } }
+@keyframes float { 0%, 100% { transform: translateY(6px) rotate(-1.5deg); } 50% { transform: translateY(-20px) rotate(1.5deg); } }
+@keyframes itch { 0%, 60%, 100% { transform: none; } 66%, 78%, 90% { transform: translate(-7px, 4px) rotate(-2deg); } 72%, 84%, 95% { transform: translate(7px, 4px) rotate(2deg); } }
+@keyframes squash { 0%, 100% { transform: scale(1.03, .96); } 50% { transform: scale(.98, 1.04); } }
+@keyframes sneak { 0%, 100% { transform: translate(-28px, 30px) rotate(-3deg); } 25%, 75% { transform: translateY(0); } 50% { transform: translate(28px, 30px) rotate(3deg); } }
+@keyframes quiver { 0%, 78%, 100% { transform: none; } 82%, 90% { transform: translateY(4px) rotate(-1.6deg); } 86%, 95% { transform: translateY(4px) rotate(1.6deg); } }
+@keyframes dance { 0%, 100% { transform: translate(-20px, 10px) rotate(-5deg); } 25%, 75% { transform: translateY(-22px); } 50% { transform: translate(20px, 10px) rotate(5deg); } }
+@keyframes tilt { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+@keyframes nod { 0%, 100% { transform: translateY(-3px) rotate(-1deg); } 50% { transform: translateY(12px) rotate(1deg); } }
+@keyframes wag { 0%, 100% { transform: translateX(-6px) rotate(-4deg); } 50% { transform: translateX(6px) rotate(4deg); } }
+@keyframes mope { 0%, 100% { transform: translateY(8px) rotate(-3deg); } 50% { transform: translateY(16px) rotate(3deg); } }
+@keyframes look { 0%, 15%, 100% { transform: translateX(-13px) rotate(-3deg); } 45%, 70% { transform: translateX(13px) rotate(3deg); } }
+@keyframes drama { 0%, 100% { transform: rotate(-9deg) translateY(-6px); } 45%, 60% { transform: rotate(6deg); } }
+[data-id="eyes-shut"] { opacity: 0; animation: blink-shut 4.3s linear infinite; }
+[data-id="eyes-open"] { animation: blink-open 4.3s linear infinite; }
+@keyframes blink-shut { 0%, 95.9%, 100% { opacity: 0; } 96%, 99.9% { opacity: 1; } }
+@keyframes blink-open { 0%, 95.9%, 100% { opacity: 1; } 96%, 99.9% { opacity: 0; } }
+/* речь */
+[data-id="mouth"] { transform-box: fill-box; transform-origin: 50% 20%; }
+.talking [data-id="mouth"] { animation: talk .62s linear infinite; }
+@keyframes talk { 0%, 100% { transform: scale(.95, 1); } 14% { transform: scale(1.1, 2.9); } 28% { transform: scale(1, 1.3); } 45% { transform: scale(1.2, 2.3); } 60% { transform: scale(.8, 3.1); } 76% { transform: scale(1, 1.1); } 88% { transform: scale(1.1, 2.1); } }
+.mouth-open { opacity: 0; }
+.talking .mouth-open { animation: chatter 1.24s step-end infinite; }
+@keyframes chatter { 0%, 17%, 38%, 50%, 71%, 86% { opacity: 1; } 10%, 27%, 45%, 62%, 79%, 95% { opacity: 0; } }
+.gaping .mouth-open { opacity: 1; }
+/* дед за стойкой слегка живёт, даже когда ничего не происходит */
+#host-head .idle { transform-origin: 500px 470px; animation: idle 4.6s ease-in-out infinite; }
+@keyframes idle { 0%, 100% { transform: rotate(-2deg); } 50% { transform: translateY(5px) rotate(2deg); } }
+/* реакция на ответ */
+#party-santa[data-mood="happy"] { animation: joy .55s ease-out 4; }
+#party-santa[data-mood="sad"] { animation: refuse .5s ease-in-out 3; }
+@keyframes joy { 0%, 100% { transform: none; } 45% { transform: translateY(-3%) scale(1.02); } }
+@keyframes refuse { 0%, 100% { transform: none; } 25% { transform: translateX(-4%); } 75% { transform: translateX(4%); } }
+@media (prefers-reduced-motion: reduce) { #party-santa, #party-santa *, #host-santa * { animation: none !important; } }

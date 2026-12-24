@@ -1,196 +1,154 @@
-// Правила партии: «Срачито» + рулетка. Здесь нет ни экрана, ни сети.
-// Состояние меняет только ведущий; гости присылают ему свои действия.
-const SECTORS = ["meme", "contest", "poem", "fine", "meme", "all", "contest", "poem", "meme", "fine", "contest", "jackpot"];
-
+// Правила партии. Здесь нет ни экрана, ни звука.
+// Крутим подарок → крутим имя → гость отвечает на мем: угадал — получает подарок, нет — ждёт дальше.
+// Вместо этого подарка можно попытаться украсть чужой, но вопрос будет сложнее.
+// Ведущий не отвечает и не крутится: ему достаётся последний подарок.
 const Rules = (() => {
-  const MAX = 30;
+  const MAX = 30, MAX_NUMBER = 999;
 
-  function fresh(names) {
+  // names[i] принёс подарок i, на коробке написан номер nums[i]. host — кто ведёт, или null.
+  function fresh(names, nums = names.map((_, i) => i + 1), host = null) {
     return {
-      v: 2, seq: 0, names, phase: "title", did: "title",
-      log: [], turn: null, actor: null,
-      scores: names.map(() => 0), shield: [],
-      call: 0, verse: null, card: null, votes: {}, result: null,
-      champ: null, trade: null, decks: {},
+      v: 5, seq: 0, names, nums, host, phase: "title", did: "title",
+      log: [], gift: null, actor: null, missed: [],
+      spin: null, call: 0, card: null, result: null, verse: null, decks: {},
     };
   }
 
   // Ничего не повторяется, пока колода не кончится.
   function deal(s, deck) {
-    const size = JOKES[deck].length;
-    const left = s.decks[deck]?.length ? s.decks[deck] : shuffled([...Array(size).keys()]);
+    const left = s.decks[deck]?.length ? s.decks[deck] : shuffled([...JOKES[deck].keys()]);
     const i = left.pop();
     s.decks[deck] = left;
     return i;
   }
   const line = (s, kind) => ({ kind, i: deal(s, kind) });
-
   const standing = (s) => tally(s.names.length, s.log);
-  const displaced = (s) => displacedBy(s.log);
-  function leaders(s) {
-    const best = Math.max(...s.scores);
-    return best > 0 ? s.scores.flatMap((n, i) => (n === best ? [i] : [])) : [];
-  }
-  // Чей сейчас ход. null — жмёт только ведущий.
-  function current(s) {
-    if (s.phase === "ready") return displaced(s) ?? s.actor;
-    if (s.phase === "reveal") return s.log.at(-1).person;
-    if (s.phase === "swap") return s.champ;
-    return ["choice", "wheel", "card", "verdict"].includes(s.phase) ? s.actor : null;
-  }
-  // С кем лидер может обменяться: джекпот защищает подарок.
-  const swappable = (s) => s.names.map((_, i) => i).filter((i) => i !== s.champ && !s.shield.includes(i));
 
-  function record(s, person, present, from) {
-    s.log.push({ person, present, from });
-    s.turn = null;
-    s.verse = line(s, from === null ? "gift" : "steal");
-    s.phase = "reveal";
+  // Кому из ждущих можно отдать подарок gift. Свой не достаётся никому,
+  // и последнему из ждущих тоже не должен остаться его собственный.
+  // Ведущий на колесо имён не попадает: он забирает последний подарок.
+  function takers(s, gift, waiting, unopened) {
+    const guests = waiting.filter((i) => i !== s.host);
+    return (guests.length ? guests : waiting).filter((i) => {
+      if (i === gift) return false;
+      const people = waiting.filter((p) => p !== i), presents = unopened.filter((p) => p !== gift);
+      return people.length !== 1 || people[0] !== presents[0];
+    });
   }
-  function newCard(s, kind, refused) {
-    s.card = { kind, i: deal(s, kind), refused, timer: false };
-    s.votes = {};
+  function eligible(s) {
+    const { waiting, unopened } = standing(s);
+    return takers(s, s.gift, waiting, unopened);
   }
-  function advance(s) {
-    if (standing(s).waiting.length) { s.phase = "ready"; return; }
-    const top = leaders(s);
-    if (top.length > 1) s.phase = "tie";
-    else if (top.length) crown(s, top[0]);
-    else s.phase = "done";
+  // Остался только ведущий: последний подарок его, без вопроса.
+  function hostTurn(s) {
+    const { waiting } = standing(s);
+    return waiting.length === 1 && waiting[0] === s.host;
   }
-  function crown(s, person) {
-    s.champ = person;
-    s.phase = swappable(s).length ? "swap" : "done";
-  }
-  function finish(s, winners) {
-    winners.forEach((i) => { s.scores[i]++; });
-    s.result = { winners, line: line(s, winners.length ? "win" : "fail") };
-    s.phase = "verdict";
-    s.did = "verdict";
-  }
-  function canVote(s, person) {
-    return s.phase === "card" && s.card.kind !== "jackpot" && person !== null && person >= 0
-      && (s.card.kind === "all" || person !== s.actor);
-  }
-  // Закрывает голосование, когда высказались все, кто на связи.
-  function settle(s, online) {
-    const voters = online.filter((i) => canVote(s, i));
-    if (!voters.length || !voters.every((i) => i in s.votes)) return false;
-    const votes = voters.map((i) => s.votes[i]);
-    if (s.card.kind === "all") {
-      const count = new Map();
-      for (const v of votes) count.set(v, (count.get(v) || 0) + 1);
-      const best = Math.max(...count.values());
-      finish(s, [...count].filter(([v, n]) => v >= 0 && n === best).map(([v]) => v));
-    } else {
-      const yes = votes.filter(Boolean).length;
-      finish(s, yes * 2 >= votes.length ? [s.actor] : []); // ничья в пользу гостя
+  // Что сейчас на колесе: номера подарков или гости.
+  function onWheel(s) {
+    if (s.phase === "gift") {
+      const { waiting, unopened } = standing(s);
+      return unopened.filter((g) => takers(s, g, waiting, unopened).length).sort((a, b) => s.nums[a] - s.nums[b]);
     }
-    return true;
+    if (s.phase !== "name") return [];
+    const all = eligible(s), left = all.filter((i) => !s.missed.includes(i));
+    return left.length ? left : all;
+  }
+  // Что может украсть s.actor: не свой подарок и не краденый дважды.
+  function stealable(s) {
+    const { chains, waiting, unopened } = standing(s);
+    return [...chains].filter(([present, chain]) => present !== s.actor && swapsLeft(chain) > 0
+      // Жертва встанет на место вора. Подарок s.gift после этого должно быть кому отдать.
+      && takers(s, s.gift, [...waiting.filter((i) => i !== s.actor), chain.at(-1)], unopened).length)
+      .map(([present]) => present).sort((a, b) => s.nums[a] - s.nums[b]);
   }
 
-  // who = { person, host }; online — номера гостей на связи. Возвращает false, если так нельзя.
-  function act(s, who, action, x, online = []) {
-    const mine = who.host || (who.person !== null && who.person === current(s));
-    const isPerson = Number.isInteger(x) && x >= 0 && x < s.names.length;
+  function ask(s, target) {
+    const kind = target === null ? "meme" : "hard";
+    s.card = { kind, i: deal(s, kind), target, timer: false, answer: null };
+    s.phase = "card";
+  }
+
+  // Возвращает false, если так сейчас нельзя.
+  function act(s, action, x) {
     const moves = {
       start: () => {
-        if (!who.host || s.phase !== "title" || s.names.length < 2) return false;
-        s.phase = "ready";
-      },
-      go: () => {
-        if (!mine) return false;
-        if (s.phase === "ready") {
-          const owed = displaced(s), first = !s.log.length;
-          s.turn = makeTurn(s.names.length, s.log);
-          const { person, present } = s.turn;
-          if (owed !== null) { s.did = "gift"; s.spins = false; record(s, person, present, null); return; }
-          s.actor = person;
-          s.spins = true;
-          if (first) { s.did = "open"; record(s, person, present, null); } else { s.did = "name"; s.phase = "choice"; }
-        } else if (s.phase === "reveal") {
-          // Рулетку крутит тот, чей был ход; оставшийся без подарка просто тянет новый.
-          if (!s.spins) return advance(s);
-          s.phase = "wheel";
-          s.call = deal(s, "call");
-        } else if (s.phase === "verdict" || (s.phase === "card" && s.card.kind === "jackpot")) advance(s);
-        else return false;
-      },
-      shake: () => {
-        if (!mine || s.phase !== "choice") return false;
-        s.did = "gift";
-        record(s, s.turn.person, s.turn.present, null);
-      },
-      take: () => {
-        const chain = standing(s).chains.get(x);
-        if (!mine || s.phase !== "choice" || !chain || !swapsLeft(chain)) return false;
-        record(s, s.actor, x, chain.at(-1));
+        if (s.phase !== "title" || s.names.length < 2) return false;
+        s.phase = "gift";
       },
       spin: () => {
-        if (!mine || s.phase !== "wheel") return false;
-        const sector = randomInt(SECTORS.length);
-        s.spin = { sector, jitter: randomInt(1000) / 1000 - 0.5 };
-        newCard(s, SECTORS[sector], false);
-        s.phase = "card";
-        if (s.card.kind === "jackpot") {
-          s.scores[s.actor] += 3;
-          s.shield.push(s.actor);
+        const items = onWheel(s);
+        if (!items.length) return false;
+        const slot = randomInt(items.length);
+        s.spin = { slot, jitter: randomInt(1000) / 1000 - 0.5 };
+        if (s.phase === "gift") {
+          s.gift = items[slot];
+          s.missed = [];
+          s.phase = "name";
+          if (hostTurn(s)) {
+            s.actor = s.host;
+            s.log.push({ person: s.host, present: s.gift, from: null });
+            s.verse = line(s, "gift");
+            s.phase = "reveal";
+          }
+        } else {
+          s.actor = items[slot];
+          s.call = deal(s, "call");
+          s.phase = "choice";
         }
       },
-      // Первый отказ меняет задание, второй превращает его в штраф.
-      refuse: () => {
-        const c = s.card;
-        if (!mine || s.phase !== "card" || c.kind === "jackpot" || c.kind === "all" || (c.refused && c.kind === "fine")) return false;
-        newCard(s, c.refused ? "fine" : c.kind, true);
+      play: () => {
+        if (s.phase !== "choice") return false;
+        ask(s, null);
+      },
+      steal: () => {
+        if (s.phase !== "choice" || !stealable(s).includes(x)) return false;
+        ask(s, x);
       },
       timer: () => {
-        if (!mine || s.phase !== "card" || s.card.timer) return false;
+        if (s.phase !== "card" || s.card.timer) return false;
         s.card.timer = true;
       },
-      vote: () => {
-        if (!canVote(s, who.person)) return false;
-        if (s.card.kind === "all" ? !(x === -1 || (isPerson && x !== who.person)) : typeof x !== "boolean") return false;
-        s.votes[who.person] = x;
-        settle(s, online);
+      answer: () => {
+        if (s.phase !== "card") return false;
+        const { options, right } = JOKES[s.card.kind][s.card.i];
+        if (!Number.isInteger(x) || x < 0 || x >= options.length) return false;
+        s.card.answer = x;
+        const ok = [right].flat().includes(x);
+        s.result = { ok, line: line(s, ok ? "win" : "fail") };
+        s.phase = "verdict";
       },
-      // Ведущий решает сам: для игры на одном экране и на случай, если кто-то завис.
-      judge: () => {
-        if (!who.host || s.phase !== "card" || s.card.kind === "jackpot") return false;
-        if (s.card.kind === "all") finish(s, isPerson ? [x] : []);
-        else finish(s, x ? [s.actor] : []);
+      // Ведущий засчитывает смешной неверный ответ.
+      accept: () => {
+        if (s.phase !== "verdict" || s.result.ok) return false;
+        s.result = { ok: true, accepted: true, line: line(s, "win") };
       },
-      crown: () => {
-        if (!who.host || s.phase !== "tie" || !leaders(s).includes(x)) return false;
-        crown(s, x);
-      },
-      swap: () => {
-        if (!mine || s.phase !== "swap" || (x !== -1 && !swappable(s).includes(x))) return false;
-        if (x !== -1) s.trade = { a: s.champ, b: x };
-        s.phase = "done";
+      go: () => {
+        if (s.phase === "verdict" && s.result.ok) {
+          const { target } = s.card, stolen = target !== null;
+          const from = stolen ? standing(s).chains.get(target).at(-1) : null;
+          s.log.push({ person: s.actor, present: stolen ? target : s.gift, from });
+          s.verse = line(s, stolen ? "steal" : "gift");
+          s.phase = "reveal";
+        } else if (s.phase === "verdict") {
+          // Ошибка: гость ждёт, подарок разыгрывают остальные. Ошиблись все — крутим всех заново.
+          s.missed.push(s.actor);
+          if (eligible(s).every((i) => s.missed.includes(i))) s.missed = [s.actor];
+          s.phase = "name";
+        } else if (s.phase === "reveal") {
+          // После кражи подарок с колеса всё ещё ничей.
+          if (s.log.at(-1).from !== null) s.phase = "name";
+          else s.phase = standing(s).waiting.length ? "gift" : "done";
+          if (s.phase !== "name") s.gift = null;
+        } else return false;
       },
     };
     if (!Object.hasOwn(moves, action)) return false;
-    const before = s.did;
+    if (moves[action]() === false) return false;
     s.did = action;
-    if (moves[action]() === false) { s.did = before; return false; }
     s.seq++;
     return true;
   }
 
-  // Все владельцы каждого подарка по порядку, с учётом финального обмена.
-  function chains(s) {
-    const all = standing(s).chains;
-    if (s.trade) {
-      const { a, b } = s.trade;
-      for (const chain of all.values()) {
-        if (chain.at(-1) === a) chain.push(b);
-        else if (chain.at(-1) === b) chain.push(a);
-      }
-    }
-    return all;
-  }
-  // Гостям не отправляем то, что можно подсмотреть: следующий подарок и колоды.
-  const forGuests = (s) => ({ ...s, decks: {}, turn: s.turn && { person: s.turn.person } });
-
-  return { MAX, fresh, act, settle, canVote, current, displaced, standing, chains, leaders, swappable, forGuests };
+  return { MAX, MAX_NUMBER, fresh, act, standing, onWheel, eligible, stealable, hostTurn };
 })();
