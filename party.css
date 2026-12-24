@@ -1,0 +1,75 @@
+/* Рулетка и реплики Санты */
+.links { flex-wrap: wrap; justify-content: center; align-items: center; gap: .4rem 1.5rem; }
+
+#santa-says { position: fixed; left: 2vw; bottom: max(2.5vh, 1rem); max-width: min(25rem, 30vw); padding: .8rem 1.2rem; border-radius: 16px 16px 16px 0; background: var(--white); color: var(--ink); font-size: clamp(1.2rem, 2.8vh, 1.8rem); line-height: 1.2; font-weight: 700; white-space: pre-line; box-shadow: 0 8px 0 rgb(11 46 51 / .45); }
+@media (max-aspect-ratio: 1/1) { #santa-says { left: 50%; translate: -50% 0; bottom: 11.5rem; max-width: 92vw; width: max-content; border-radius: 14px; } }
+
+#party { width: min(72rem, 97vw); max-height: 96vh; background: var(--wall); color: var(--white); padding: 1.2rem 1.6rem; }
+#party :focus-visible { outline-color: var(--white); }
+.party-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 1.6rem; align-items: center; }
+#wheel-box { width: 100%; max-height: 72vh; }
+#wheel text { text-anchor: middle; font-weight: 900; font-family: 'Sofia', 'Arial Narrow', sans-serif; }
+#party-side { display: flex; flex-direction: column; align-items: center; gap: 1rem; text-align: center; min-width: 0; }
+#party-card { width: 100%; min-height: 16rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6rem; padding: 1.2rem; border-radius: 14px; background: var(--white); color: var(--ink); font-size: clamp(1.4rem, 3vh, 2rem); line-height: 1.25; }
+#party-card h2 { font-size: clamp(2rem, 5vh, 3.4rem); margin: 0; overflow-wrap: anywhere; }
+#party-card .party-name { font-size: clamp(2.6rem, 9vh, 5rem); color: #a3231d; }
+.party-kind { font-weight: 900; color: #a3231d; }
+.party-hint { font-weight: 800; }
+.poem { white-space: pre-line; font-weight: 700; }
+.meme { width: min(100%, 27rem); padding: .8rem; border-radius: 8px; background: linear-gradient(160deg, #23364d, #6b2d5c); color: #fff; text-transform: uppercase; }
+.meme b { display: block; font: 900 clamp(1.3rem, 3.2vh, 2rem)/1.1 Impact, 'Arial Narrow', sans-serif; text-shadow: 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000; }
+.meme-emoji { font-size: clamp(4rem, 14vh, 8rem); line-height: 1.25; }
+.meme img { display: block; max-width: 100%; max-height: 36vh; margin: .5rem auto; }
+#spin { padding: .2em 1.1em .28em; border-radius: 10px; background: var(--yellow); color: var(--ink); font-size: clamp(1.8rem, 5vh, 3rem); font-weight: 900; box-shadow: 0 7px 0 #b27c12; }
+.timer { padding: .2rem 1rem; border-radius: 8px; background: var(--ink); color: #fff; font-weight: 900; font-size: 1.8rem; }
+#party-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
+#party-buttons .plain { color: var(--white); }
+#scores { list-style: none; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem .6rem; }
+#scores li { padding: .1rem .7rem; border-radius: 6px; background: var(--ink); font-weight: 800; }
+.party-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .4rem 1rem; margin-top: .8rem; }
+.party-foot .plain { color: var(--white); }
+@media (max-width: 760px) {
+  #party { padding: .8rem; }
+  .party-grid { grid-template-columns: minmax(0, 1fr); gap: .6rem; }
+  #wheel-box { max-height: 38vh; }
+  #party-card { min-height: 11rem; }
+}
+/* На телефоне при выдаче подарка стих прижат к кнопке, чтобы не закрывать билеты */
+@media (max-aspect-ratio: 1/1) { [data-phase="reveal"] #santa-says { bottom: 7.9rem; } }
+
+#party-left { display: grid; justify-items: center; min-width: 0; }
+#party-santa { width: 100%; max-height: 72vh; }
+#party[data-left="wheel"] #party-santa, #party[data-left="santa"] #wheel-box { display: none; }
+#party-votes { font-weight: 800; }
+#party-buttons .timer { cursor: pointer; }
+#party-buttons .picked { box-shadow: 0 0 0 4px var(--yellow); }
+#party .proxy, #main.proxy { background: #8fcac3; color: var(--ink); box-shadow: none; }
+#party-host { max-width: 100%; }
+#party-host summary { cursor: pointer; opacity: .85; }
+#party-host .plain { color: var(--white); }
+.party-call { font-weight: 800; }
+
+/* ---- комната ---- */
+#lobby { display: flex; flex-direction: column; align-items: center; gap: .5rem; max-width: min(46rem, 94vw); }
+#players { list-style: none; padding: .2rem; display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem .4rem; max-height: 6.2rem; overflow: auto; }
+#players li { padding: 0 .7rem .1rem; border-radius: 6px; background: var(--ink); font-size: 1.15rem; }
+#players li.on::before { content: "● "; color: #5fe08a; }
+#players li.me { box-shadow: inset 0 0 0 2px var(--yellow); }
+#room-open, #room-copy { padding: .2rem 1.1rem .3rem; border-radius: 8px; background: var(--red); color: #fff; font-weight: 800; }
+#room-copy:disabled { opacity: .7; }
+#turn { font-weight: 800; }
+#turn:empty { display: none; }
+#net-note { position: fixed; left: 50%; top: 1rem; translate: -50% 0; z-index: 5; max-width: 92vw; padding: .5rem 1.2rem; border-radius: 8px; background: var(--ink); color: #fff; font-weight: 800; text-align: center; }
+#who-list { list-style: none; padding: 0; margin: .8rem 0; display: flex; flex-wrap: wrap; gap: .5rem; max-height: 40vh; overflow: auto; }
+#who-list button { padding: .2rem .9rem .3rem; border-radius: 6px; background: var(--yellow); font-weight: 800; }
+#who-new { display: flex; gap: .6rem; }
+#who-new input { flex: 1; min-width: 0; padding: .3rem .6rem; background: #fff; border: 2px solid #6d8a88; border-radius: 4px; }
+#who-error { color: #a3231d; font-weight: 800; }
+#choice-list button:disabled { cursor: default; }
+@media (max-width: 760px) { #party-santa { max-height: 30vh; } #santa-says { bottom: 13rem; } }
+/* Подарок отжали: билет ниже и меньше, видно деда в маске */
+#tickets.low { top: 63%; }
+#tickets.low .ticket { --h: min(15rem, 44vw, 30vh); width: min(44rem, 94vw); }
+#tickets.low small { font-size: clamp(1.3rem, 4vw, 2.2rem); }
+@media (max-aspect-ratio: 1/1) { #tickets.low { top: 57%; } #tickets.low .ticket { --h: 40vw; } }
+@media (max-width: 760px) { .meme-emoji { font-size: 3.7rem; } }

@@ -1,45 +1,45 @@
-# Secret Santa Lottery (SSL)
+# Лотерея Тайного Санты (18+)
 
-Santa the bartender takes the present numbers in one hand and the names in the other, shakes them,
-and serves up who opens which present. Runs entirely in the browser: no server, no build, no internet.
+Пьяный дед раздаёт подарки, а гости отжимают их друг у друга и крутят рулетку с мемами, конкурсами и стихами.
+Каждый играет со своего компьютера по ссылке. Обычные файлы: ни своего сервера, ни сборки.
 
-## Play
+## Как играть
 
-1. Open `index.html` in a browser.
-2. Enter the names with **Edit names**, or beforehand in `players.js`. The first person brought present 1, the second present 2, and so on (2 to 30 people).
-3. Choose a mode and what Santa shakes, press **Fill them up**, then follow the yellow button. Space or Enter also works.
+1. Ведущий открывает сайт, жмёт **Позвать гостей по ссылке** и кидает ссылку в чат.
+2. Гости открывают её и вписывают имена. Номер в списке — это номер подарка, который гость принёс.
+3. Ведущий жмёт **Начать игру**. Дальше кнопки есть только у того, чей ход. Ведущий может нажать за любого (бирюзовые кнопки).
 
-Nobody draws the present they brought (Changing mind has one exception, below). Progress is saved in that browser, so a refresh is safe.
-Names typed into the game stay in that browser; `players.js` travels with the files.
+Вкладка ведущего должна быть открыта всю игру: партия хранится в ней и переживает обновление страницы.
+Без комнаты можно играть на одном экране: впишите имена через **Изменить имена** и начинайте.
 
-## Modes
+## Правила
 
-Pick one on the title screen.
+- Первый гость получает подарок от Санты. Остальные выбирают: тянуть новый или отжать чужой.
+- Подарок можно отжать два раза, потом он остаётся у владельца. У кого отжали, сразу тянет новый.
+- Свой подарок сам не выпадает, кроме случая, когда он остался последним.
+- После своего хода гость крутит рулетку. Задание можно заменить один раз, второй отказ — штраф.
+- Гости голосуют со своих экранов. Зачёт даёт 1 очко, ничья в пользу гостя. В игре для всех голосуют за победителя.
+- Джекпот даёт 3 очка и защищает подарок от финального обмена.
+- В конце лидер может один раз обменяться подарком с любым незащищённым гостем. При ничьей ведущий отмечает победителя.
 
-**Shuffle**: Santa shakes both and each person opens the present that comes out.
-The last shake settles the last two people, so both results show together.
+## Где выложить
 
-**Changing mind**: the first person gets a present from Santa. From then on, a name is drawn and that person chooses:
+Подойдёт любой хостинг файлов с https, например GitHub Pages. Из файла на диске гостей позвать нельзя.
+Браузеры находят друг друга через бесплатный сервер PeerJS и дальше общаются напрямую.
+В строгих рабочих сетях и под некоторыми VPN соединение может не установиться.
 
-- shake for a new present, which is never the one they brought; or
-- take a present someone already has, even the one they brought.
+## Голос деда
 
-Whoever loses their present shakes for a new one right away, with no choice.
-A present can be taken twice; after that its owner keeps it.
-If the only present left is the one the last person brought, they get it.
-Earlier owners stay crossed out on the tickets at the top, and **See all moves** lists every move in order.
+Записи кладите в `voice/` (mp3, m4a, wav). Все фразы и имена файлов — в `voice/СПИСОК.md`.
+Чего нет, прочитает голос браузера. Номера файлов — это порядок в `jokes.js`, поэтому новые шутки дописывайте в конец списков.
 
-## Language and containers
+## Файлы
 
-The game is in English and Russian. It starts in Russian if the browser is set to Russian; the link at the bottom switches at any time.
-Santa can shake jars, sacks, cocktail shakers, stockings or glass baubles. Neither choice affects the draw.
-
-## Files
-
-- `players.js`: the list of people
-- `draw.js`: the lottery rules
-- `strings.js`: all text, in both languages
-- `containers.js`: the things Santa can shake; add one here and it appears in the picker (its name goes in `strings.js`)
-- `decor.js`: New Year decorations
-- `scene.js`: drawing and animation
-- `game.js`: game flow, saving, the names form
+- `jokes.js`: стихи, мемы, конкурсы, штрафы. Своя картинка: `{ img: "memes/photo.jpg", top: "...", bottom: "..." },`
+- `costumes.js`: костюмы деда. Чтобы надеть на шутку, добавьте в неё `costume: "bear"`
+- `rules.js`, `draw.js`: правила и случайность
+- `game.js`, `party.js`: экраны игры и рулетки
+- `net.js`, `lib/peerjs.min.js`: комната по ссылке (PeerJS, лицензия MIT)
+- `voice.js`: озвучка и звуки
+- `scene.js`, `containers.js`, `decor.js`: рисунок и анимация бара
+- `players.js`: имена по умолчанию, `strings.js`: остальные подписи

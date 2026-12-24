@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Secret Santa Lottery</title>
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="party.css">
 </head>
 <body data-phase="title">
 
@@ -13,11 +14,14 @@
   <g id="decor-wall"></g>
   <g id="shelves"></g>
 
+  <defs><clipPath id="torso"><path d="M318 700 V520 Q318 425 420 415 H580 Q682 425 682 520 V700Z"/></clipPath></defs>
   <g id="santa">
+    <g data-slot="back"></g>
     <path d="M318 700 V520 Q318 425 420 415 H580 Q682 425 682 520 V700Z" fill="#f7f7f2"/>
-    <path d="M352 700 V424 Q385 414 430 414 L500 560 L570 414 Q615 414 648 424 V700Z" fill="#d9352b"/>
+    <g data-part="vest"><path d="M352 700 V424 Q385 414 430 414 L500 560 L570 414 Q615 414 648 424 V700Z" fill="#d9352b"/>
     <path d="M500 560 V700" stroke="#a3231d" stroke-width="5"/>
-    <g fill="#f7c437"><circle cx="520" cy="590" r="8"/><circle cx="520" cy="625" r="8"/></g>
+    <g fill="#f7c437"><circle cx="520" cy="590" r="8"/><circle cx="520" cy="625" r="8"/></g></g>
+    <g data-slot="body"></g>
     <g id="head">
       <circle cx="402" cy="305" r="19" fill="#e79c78"/><circle cx="598" cy="305" r="19" fill="#e79c78"/>
       <rect x="405" y="215" width="190" height="180" rx="80" fill="#f2b591"/>
@@ -28,12 +32,17 @@
       <g id="eyes-open" fill="#0b2e33"><circle cx="458" cy="288" r="9"/><circle cx="542" cy="288" r="9"/></g>
       <g id="eyes-shut" fill="none" stroke="#0b2e33" stroke-width="7" stroke-linecap="round"><path d="M444 292 Q458 276 472 292"/><path d="M528 292 Q542 276 556 292"/></g>
       <g id="brows" stroke="#f7f7f2" stroke-width="13" stroke-linecap="round"><path d="M440 264 L474 260"/><path d="M526 260 L560 264"/></g>
+      <g data-slot="face"></g>
+      <g data-part="hat">
       <path d="M412 232 Q420 110 530 92 Q610 96 640 190 Q600 168 578 176 Q592 205 590 232Z" fill="#d9352b"/>
       <path d="M578 176 Q560 150 530 146" fill="none" stroke="#a3231d" stroke-width="5" stroke-linecap="round"/>
       <circle id="pompom" cx="642" cy="200" r="25" fill="#f7f7f2"/>
       <rect x="392" y="214" width="216" height="40" rx="20" fill="#f7f7f2"/>
+      </g>
+      <g data-slot="hat"></g>
     </g>
-    <g id="bowtie" fill="#f7c437"><path d="M500 492 L455 468 V518Z"/><path d="M500 492 L545 468 V518Z"/><circle cx="500" cy="493" r="11" fill="#d99a1c"/></g>
+    <g id="bowtie" data-part="tie" fill="#f7c437"><path d="M500 492 L455 468 V518Z"/><path d="M500 492 L545 468 V518Z"/><circle cx="500" cy="493" r="11" fill="#d99a1c"/></g>
+    <g data-slot="front"></g>
   </g>
 
   <g id="arms" fill="none" stroke-linecap="round" stroke-linejoin="round"></g>
@@ -64,30 +73,29 @@
 </template>
 <section id="choice" aria-labelledby="choice-name" hidden>
   <h2 id="choice-name"></h2>
-  <p data-t="choiceHint"></p>
+  <p id="choice-hint"></p>
   <ul id="choice-list"></ul>
 </section>
 <p id="live" class="sr" aria-live="assertive"></p>
+
+<p id="santa-says" hidden></p>
+<p id="net-note" role="status" hidden></p>
 
 <div id="controls">
   <p id="finale" data-t="finale"></p>
   <form id="containers">
     <fieldset><legend data-t="containerLegend"></legend></fieldset>
   </form>
-  <form id="modes">
-    <fieldset>
-      <legend class="sr" data-t="modeLegend"></legend>
-      <label><input type="radio" name="mode" value="shuffle"><span data-t="shuffle"></span></label>
-      <label><input type="radio" name="mode" value="minds"><span data-t="minds"></span></label>
-    </fieldset>
-    <p class="for-shuffle" data-t="shuffleHint"></p>
-    <p class="for-minds" data-t="mindsHint"></p>
-  </form>
-  <button id="main" type="button"></button>
+  <div id="lobby" hidden>
+    <ul id="players" aria-label="Участники"></ul>
+    <button id="room-open" type="button">🔗 Позвать гостей по ссылке</button>
+    <div id="room-link" hidden><button id="room-copy" type="button"></button></div>
+  </div>
+  <p id="turn" aria-live="polite"></p>
+  <button id="main" type="button" hidden></button>
   <div class="links">
     <button id="moves-open" type="button" data-t="seeMoves" hidden></button>
     <button id="minor" type="button"></button>
-    <button id="language" type="button" data-t="otherLanguage"></button>
   </div>
 </div>
 
@@ -120,12 +128,60 @@
   <div class="actions"><button type="button" class="strong" data-close data-t="chooseAgain"></button></div>
 </dialog>
 
+<dialog id="party" aria-label="Рулетка">
+  <div class="party-grid">
+    <div id="party-left">
+      <svg id="wheel-box" viewBox="-210 -226 420 436" aria-hidden="true">
+        <circle r="206" fill="#0b2e33"/>
+        <g id="wheel"></g>
+        <path d="M-20 -224 H20 L0 -180Z" fill="#f7f7f2" stroke="#0b2e33" stroke-width="4"/>
+      </svg>
+      <svg id="party-santa" viewBox="225 5 550 695" aria-hidden="true"></svg>
+    </div>
+    <div id="party-side">
+      <div id="party-card" aria-live="polite"></div>
+      <p id="clock" class="timer" hidden></p>
+      <button id="spin" type="button">Крутить!</button>
+      <p id="party-votes"></p>
+      <div id="party-buttons"></div>
+      <details id="party-host" hidden></details>
+      <ul id="scores" aria-label="Очки"></ul>
+    </div>
+  </div>
+  <div class="party-foot">
+    <button id="mute" type="button" class="plain"></button>
+    <button id="party-reset" type="button" class="plain">Начать заново</button>
+  </div>
+</dialog>
+
+<dialog id="adult" aria-labelledby="adult-h">
+  <h2 id="adult-h">Тебе есть 18?</h2>
+  <p id="adult-text">Тут мат, пошлые мемы и пьяный дед.</p>
+  <div class="actions"><button type="button" class="plain" id="adult-no">Нет</button><button type="button" class="strong" id="adult-yes">Да, погнали!</button></div>
+</dialog>
+
+<dialog id="who" aria-labelledby="who-h">
+  <h2 id="who-h">Ты кто такой?</h2>
+  <p>Выбери себя в списке или впиши имя.</p>
+  <ul id="who-list"></ul>
+  <form id="who-new"><input id="who-name" maxlength="40" autocomplete="off" placeholder="Твоё имя" aria-label="Твоё имя"><button type="submit" class="strong">Я в деле</button></form>
+  <p id="who-error" role="alert"></p>
+  <div class="actions"><button type="button" class="plain" id="who-skip">Просто посмотреть</button></div>
+</dialog>
+
+<script src="lib/peerjs.min.js"></script>
 <script src="players.js"></script>
 <script src="draw.js"></script>
 <script src="strings.js"></script>
+<script src="jokes.js"></script>
+<script src="rules.js"></script>
 <script src="containers.js"></script>
+<script src="costumes.js"></script>
 <script src="decor.js"></script>
 <script src="scene.js"></script>
+<script src="voice.js"></script>
+<script src="net.js"></script>
+<script src="party.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

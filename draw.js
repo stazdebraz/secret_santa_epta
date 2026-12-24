@@ -16,20 +16,8 @@ function shuffled(list) {
   return a;
 }
 
-// Person i brought present i, and must never receive it.
-// The whole draw is decided before the first shake: drawing pair by pair could
-// leave the last person with only their own present. Reshuffling until nobody
-// has their own keeps every valid outcome equally likely.
-// Returns [{ person, present }] as zero-based indexes, in the order to reveal them.
-function makeDraw(count) {
-  if (count < 2) throw new Error("A draw needs at least 2 people");
-  const people = [...Array(count).keys()];
-  let presents;
-  do presents = shuffled(people); while (presents.some((p, i) => p === i));
-  return shuffled(people.map((i) => ({ person: i, present: presents[i] })));
-}
-
-// ---- Changing mind mode ----
+// ---- Presents ----
+// Person i brought present i.
 // Everything is derived from the log of moves: [{ person, present, from }],
 // where from is the previous owner, or null when the present came from the bottle.
 
